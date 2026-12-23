@@ -141,6 +141,8 @@ body.m-station #sun.open{display:block}
 body:not(.m-station) .maplibregl-ctrl-bottom-right{bottom:max(0px,calc(env(safe-area-inset-bottom) - 10px))!important}
 /* ouverture et planète */
 #sky,#intro{position:absolute;inset:0;width:100%;height:100%}#sky{object-fit:cover}
+#wave{position:absolute;inset:0;width:100%;height:100%;animation:wave 1.6s ease-out both}@keyframes wave{from{opacity:0}}
+body.m-station #wave{visibility:hidden}
 #intro{z-index:6;pointer-events:none}
 #map{opacity:0}
 #title,#tools,#views{transition:opacity .6s}
@@ -162,7 +164,7 @@ body:not(.m-station) :is(#load,#stations,.maplibregl-popup){display:none!importa
 #gDots .hi .halo{opacity:.55;animation-duration:1.6s}
 @keyframes halo{50%{transform:scale(1.5);opacity:.08}}
 #gTop{position:absolute;top:max(18px,calc(env(safe-area-inset-top) + 8px));left:0;right:0;text-align:center}
-#gTop b{display:block;font-size:19px;font-weight:700;letter-spacing:-.02em}#gTop em{font-style:normal;background:linear-gradient(100deg,#ff5a50,#ff9436 55%,#ffd061);-webkit-background-clip:text;background-clip:text;color:transparent;padding-right:.06em}#gTop small{font-size:12px;color:rgba(255,255,255,.62)}
+#gTop b{display:block;font-size:19px;font-weight:700;letter-spacing:-.02em}#gTop em{font-style:normal;background:linear-gradient(100deg,#ff5a50,#ff9436 55%,#ffd061);-webkit-background-clip:text;background-clip:text;color:transparent;padding-right:.06em}#gTop small{font-size:12px;color:rgba(255,255,255,.82)}
 #gCar{position:absolute;left:50%;transform:translateX(-50%);bottom:max(30px,calc(env(safe-area-inset-bottom) + 18px));width:min(660px,100%);display:flex;align-items:flex-end;gap:4px;pointer-events:auto}
 #gRail{flex:1;display:flex;gap:26px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;padding:0 0 14px;-webkit-mask:linear-gradient(90deg,transparent,#000 16%,#000 84%,transparent);mask:linear-gradient(90deg,transparent,#000 16%,#000 84%,transparent)}
 #gRail::-webkit-scrollbar{display:none}
@@ -186,7 +188,6 @@ html[data-style]{--r:4px}
 .seg button,#views button,#stations button{border-radius:2px}
 .stack button.on{width:35px;height:35px;margin:0;border-radius:0}
 .stack button.on+button{border-top:1px solid var(--line)}
-.tog{border-radius:3px}.tog::after{border-radius:2px}
 .stn::before{border-radius:0;width:7px;height:7px}
 #sPlay{border-radius:3px;box-shadow:none}.garr{border-radius:3px}
 .bar,.bar i,#slBar,.legend i{border-radius:0}
@@ -210,7 +211,7 @@ html[data-style=libre]{--glass:rgba(9,10,13,.7);--ink:#fff;--mute:rgba(255,255,2
 [data-style=libre] .seg button.on{background:rgba(255,255,255,.16)}[data-style=libre] #stations button.on{background:rgba(255,255,255,.12)}
 [data-style=libre] .gcard{background:none;border-color:transparent;font-size:20px;width:192px;white-space:nowrap;opacity:.5;transition:opacity .3s}[data-style=libre] .gcard.on{opacity:1}[data-style=libre] .gcard::before{background:linear-gradient(#ffb347,#ffb347) 50% 100%/18px 2px no-repeat}
 [data-style=libre] .gcard{justify-content:center;text-align:center}
-[data-style=libre] .gdep.on h3{color:#ffb347}[data-style=libre] #gTop em{background:none;color:inherit}
+[data-style=libre] .gcard small{color:rgba(255,255,255,.82)}[data-style=libre] .gdep h3{color:rgba(255,255,255,.6)}[data-style=libre] .gdep.on h3{color:rgba(255,255,255,.92)}[data-style=libre] :is(.gdep,#gTop,#introT){text-shadow:0 1px 10px rgba(12,8,40,.45)}[data-style=libre] #gTop em{background:none;color:inherit}
 #scrim{position:absolute;inset:0;z-index:3;pointer-events:none;display:none;background:linear-gradient(rgba(6,8,12,.5),transparent 110px,transparent calc(100% - 130px),rgba(6,8,12,.55)),linear-gradient(270deg,rgba(6,8,12,.55),transparent 84px)}
 [data-style=libre] body.m-station #scrim{display:block}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
@@ -218,6 +219,7 @@ html[data-style=libre]{--glass:rgba(9,10,13,.7);--ink:#fff;--mute:rgba(255,255,2
 </head>
 <body class="m-intro">
 <canvas id="sky" aria-hidden="true"></canvas>
+<canvas id="wave" aria-hidden="true"></canvas>
 <div id="map"></div>
 <div id="scrim"></div>
 <div id="mist"></div>
@@ -1400,13 +1402,13 @@ async function intro() {
   gl.attachShader(P, sh(gl.FRAGMENT_SHADER, `precision highp float; varying vec4 vA; varying vec4 vB; varying vec3 vC; uniform sampler2D uE; uniform float uFade, uHas, uLng, uLat;
     vec3 ramp(float t) {
       // nuit bleue dans les vallées, lumière ambrée puis blanche sur les sommets
-      vec3 c = mix(vec3(.02,.04,.10), vec3(.07,.15,.33), smoothstep(0., .28, t));
+      vec3 c = mix(vec3(.10,.09,.33), vec3(.16,.17,.46), smoothstep(0., .28, t));
       c = mix(c, vec3(.36,.29,.42), smoothstep(.24, .46, t)); c = mix(c, vec3(.93,.52,.27), smoothstep(.42, .62, t));
       c = mix(c, vec3(1.,.74,.36), smoothstep(.60, .76, t)); return mix(c, vec3(1.,.96,.90), smoothstep(.74, .93, t)); }
     void main() {
       float m = vA.w, s = clamp(.86 + vA.y * .34 + vA.z * .12, .34, 1.3), glow = exp(-max(vB.z, 0.) * 7.);
       vec3 land = ramp(vA.x) * s + vec3(1.,.70,.36) * glow * .35;
-      float edge = (1. - smoothstep(.62, .97, vB.x)) * smoothstep(0., .2, vB.z);
+      float edge = (1. - smoothstep(.48, .95, vB.x)) * smoothstep(0., .2, vB.z);
       vec3 g = normalize(vC); g = vec3(g.x, g.y * cos(uLat) + g.z * sin(uLat), g.z * cos(uLat) - g.y * sin(uLat));
       float x = fract((uLng + atan(g.x, g.z)) / 6.2831853 + .5), y = .5 - log(tan(.78539816 + clamp(asin(clamp(g.y, -1., 1.)), -1.48, 1.48) * .5)) / 6.2831853;
       vec3 e = mix(vec3(.10,.24,.42), texture2D(uE, vec2(x, y)).rgb * 1.12, uHas);
@@ -1453,6 +1455,45 @@ async function intro() {
 (() => { // ciel étoilé, dessiné une seule fois
   const c = $('sky'), d = Math.min(devicePixelRatio, 2), w = c.width = Math.max(screen.width, innerWidth) * d, h = c.height = Math.max(screen.height, innerHeight) * d, g = c.getContext('2d');
   for (let i = 0; i < w * h / 5200 / d; i++) { g.globalAlpha = Math.random() ** 3 * .85 + .08; g.fillStyle = Math.random() < .15 ? '#ffd9b0' : Math.random() < .3 ? '#b8d0ff' : '#fff'; const r = (Math.random() ** 4 * 1.1 + .35) * d; g.beginPath(); g.arc(Math.random() * w, Math.random() * h, r, 0, 7); g.fill(); }
+})();
+// vague de couleur derrière la planète : un ruban de lumière qui ondule, dessiné petit puis agrandi (très léger)
+(() => {
+  const c = $('wave'), gl = c.getContext('webgl', {alpha: false, antialias: false, depth: false, powerPreference: 'low-power'}); if (!gl) return c.remove();
+  const sh = (t, s) => { const x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x); return x; }, P = gl.createProgram();
+  gl.attachShader(P, sh(gl.VERTEX_SHADER, 'attribute vec2 a; void main() { gl_Position = vec4(a, 0., 1.); }'));
+  gl.attachShader(P, sh(gl.FRAGMENT_SHADER, `precision highp float; uniform vec2 uV; uniform float uT;
+    void main() {
+      vec2 p = (gl_FragCoord.xy - .5 * uV) / max(uV.y, uV.x * .62); float t = uT * .16;
+      // les plis : la surface se déforme deux fois, comme un tissu
+      vec2 q = p + .10 * vec2(sin(p.y * 4.1 + t * 1.3), sin(p.x * 3.7 - t * 1.1));
+      q += .06 * vec2(sin(q.y * 7.3 - t * 1.7 + 1.), cos(q.x * 6.1 + t * 1.5));
+      float s = q.y - q.x * .55 + .07 * sin(q.x * 5. + t * 2.) + .03 * sin(t);
+      float f = .5 + .5 * sin(s * 15. + 2.2 * sin(q.x * 3.2 - t) + t * 1.6), a = abs(s);
+      vec3 col = mix(vec3(.98,.62,.27), vec3(.90,.33,.24), smoothstep(.0, .15, a));
+      col = mix(col, vec3(.55,.17,.42), smoothstep(.10, .29, a));
+      col = mix(col, s > 0. ? vec3(.17,.17,.50) : vec3(.12,.21,.52), smoothstep(.22, .46, a));
+      col = mix(col, s > 0. ? vec3(.08,.12,.36) : vec3(.05,.18,.38), smoothstep(.42, .80, a));
+      col *= mix(vec3(.80,.56,.70), vec3(1.06), f);              // reflets de soie, ombres prune plutôt que brunes
+      col += vec3(1.,.62,.36) * pow(f, 7.) * .13 * (1. - smoothstep(.1, .5, a));
+      float y = gl_FragCoord.y / uV.y; col *= 1. - .34 * smoothstep(.80, 1., y) - .38 * smoothstep(.26, .02, y); // haut et bas plus calmes : le texte s'y lit
+      col += (fract(sin(dot(gl_FragCoord.xy, vec2(12.99, 78.23))) * 43758.5) - .5) / 128.;  // évite les bandes
+      gl_FragColor = vec4(col, 1.);
+    }`));
+  gl.linkProgram(P); if (!gl.getProgramParameter(P, gl.LINK_STATUS)) { console.warn(gl.getProgramInfoLog(P)); return c.remove(); }
+  gl.useProgram(P); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(gl.getAttribLocation(P, 'a')); gl.vertexAttribPointer(gl.getAttribLocation(P, 'a'), 2, gl.FLOAT, false, 0, 0);
+  const uV = gl.getUniformLocation(P, 'uV'), uT = gl.getUniformLocation(P, 'uT');
+  let T = 20, last = 0, W = 0;
+  const draw = now => {
+    requestAnimationFrame(draw);
+    if (MODE === 'station' || document.hidden || now - last < 30) return; // à l'arrêt dans une station : rien à calculer
+    const w = Math.round(innerWidth / 2), h = Math.round(innerHeight / 2);
+    if (CALM && W === w * h) return;
+    if (W !== w * h || c.width !== w) { W = w * h; c.width = w; c.height = h; gl.viewport(0, 0, w, h); }
+    T += Math.min(.1, (now - last) / 1000); last = now;
+    gl.uniform2f(uV, w, h); gl.uniform1f(uT, T); gl.drawArrays(gl.TRIANGLES, 0, 3);
+  };
+  requestAnimationFrame(draw);
 })();
 intro();
 }
