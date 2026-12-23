@@ -728,7 +728,7 @@ map.on('zoom', updateLabels);
 // Deux étiquettes ne se recouvrent jamais : la plus importante gagne
 let DECT = 0;
 function declutter(e) {
-  if (MODE !== 'station' || (e?.type === 'move' && performance.now() - DECT < 180)) return;
+  if (MODE !== 'station' || (e.type === 'render' && performance.now() - DECT < 180)) return;
   DECT = performance.now();
   const kept = [], rank = l => l.el.classList.contains('stn') ? 0 : l.el.classList.contains('big') ? 1 : l.el.classList.contains('t1') ? 2 : 3;
   for (const l of labels.filter(l => l.on).sort((a, b) => rank(a) - rank(b))) {
@@ -738,7 +738,7 @@ function declutter(e) {
     l.el.classList.toggle('off', hit); if (!hit && !hidden) kept.push([x, y, x + w, y + h]);
   }
 }
-map.on('move', declutter); map.on('moveend', declutter); map.on('idle', declutter);
+map.on('render', declutter); map.on('moveend', declutter); map.on('idle', declutter);
 
 /* ---------- contrôles ---------- */
 function applyBase() {
