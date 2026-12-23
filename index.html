@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="fr">
+<html lang="fr" data-style="net">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -180,12 +180,71 @@ body:not(.m-station) :is(#load,#stations,.maplibregl-popup){display:none!importa
 .garr svg{width:18px;height:18px}.garr:hover{background:rgba(255,235,220,.12);color:#fff}.garr:disabled{opacity:.25;cursor:default}
 @media(pointer:fine) and (min-width:560px){.garr{display:grid}}
 @media(max-height:500px){.gdep h3{display:none}#gCar{bottom:4px}.gcard{padding:7px 12px}.garr{margin-bottom:18px}}
+/* ---------- trois styles à l'essai (html[data-style]) ---------- */
+html[data-style]{--r:4px}
+.gcard span,.gcard b{white-space:nowrap}
+.fl,.gcard .fl{width:21px;height:14px;border-radius:1.5px;box-shadow:0 0 0 .5px rgba(255,255,255,.4);vertical-align:-1px}
+#title,.stn,.maplibregl-popup-content,.seg,.dl,.gcard,#err{border-radius:var(--r)}
+.seg button,#views button,#stations button{border-radius:2px}
+.stack button.on{width:35px;height:35px;margin:0;border-radius:0}
+.stack button.on+button{border-top:1px solid var(--line)}
+.tog{border-radius:3px}.tog::after{border-radius:2px}
+.stn::before{border-radius:0;width:7px;height:7px}
+#sPlay{border-radius:3px;box-shadow:none}.garr{border-radius:3px}
+.bar,.bar i,#slBar,.legend i{border-radius:0}
+#sR::-webkit-slider-runnable-track{height:3px;border-radius:0}#sR::-moz-range-track{height:3px;border-radius:0}
+#sR::-webkit-slider-thumb{width:5px;height:20px;margin-top:-8.5px;border-radius:1px}#sR::-moz-range-thumb{width:5px;height:20px;border-radius:1px}
+#stations button.on small,.gcard.on small{color:inherit;opacity:.7}
+.gcard{transform:none}.gcard.on{box-shadow:none}
+.maplibregl-ctrl-attrib{border-radius:3px!important}
+/* 1. Net : graphite, angles vifs, un seul trait de couleur sous ce qui est choisi */
+html[data-style=net]{--trait:linear-gradient(90deg,#ff3a3a,#ff8a2a,#ffd23f);--glass:rgba(14,15,17,.86);--ink:#f5f5f3;--mute:rgba(245,245,243,.58);--line:rgba(255,255,255,.09);--acc:#ff8b3d;
+ --fire:var(--trait) 0 100%/100% 2px no-repeat,rgba(255,255,255,.09);--hot:#fff;--glow:none}
+[data-style=net] :is(.glass,.maplibregl-popup-content){border-color:rgba(255,255,255,.1);box-shadow:0 8px 24px rgba(0,0,0,.3)}
+[data-style=net] .stn{background:rgba(14,15,17,.86);border-color:rgba(255,255,255,.1)}
+[data-style=net] .stack button.on{background:linear-gradient(#ff3a3a,#ff8a2a,#ffd23f) 100% 0/2px 100% no-repeat,rgba(255,255,255,.09)}
+[data-style=net] :is(.dl,#sPlay){background:#f5f5f3;color:#0e0f11}
+[data-style=net] .row.on .tog,[data-style=net] .stn::before{background:#ff7a35}
+[data-style=net] .gcard{background:rgba(255,255,255,.04);border-color:rgba(255,255,255,.12)}[data-style=net] .gcard.on{background:none}
+[data-style=net] .gdep.on h3{color:#fff}
+/* 2. Papier : panneaux clairs et opaques comme une carte imprimée, noir franc et vermillon */
+html[data-style=papier]{--glass:#f6f3ec;--ink:#16171a;--mute:#6a675f;--line:rgba(20,20,20,.13);--acc:#c9300f;--fire:#16171a;--hot:#f6f3ec;--glow:none}
+[data-style=papier] :is(.glass,.maplibregl-popup-content){border:0;box-shadow:0 2px 0 rgba(0,0,0,.25),0 8px 22px rgba(0,0,0,.22);backdrop-filter:none;-webkit-backdrop-filter:none}
+[data-style=papier] .stn{background:#f6f3ec;border:0;color:#16171a}
+[data-style=papier] :is(.stn::before,.row.on .tog,.bar i){background:#e23d17}[data-style=papier] .row.on .tog::after{background:#fff}[data-style=papier] .stn::before{background:#e23d17}
+[data-style=papier] .bar i{background:#e23d17}[data-style=papier] .tog{background:rgba(20,20,20,.2)}[data-style=papier] .seg{background:rgba(20,20,20,.07)}
+[data-style=papier] #sDate{color-scheme:light}[data-style=papier] .note.ok{color:#23713b}
+[data-style=papier] #sR::-webkit-slider-thumb{background:#16171a}[data-style=papier] #sR::-moz-range-thumb{background:#16171a}
+[data-style=papier] #sR::-webkit-slider-runnable-track{background:linear-gradient(90deg,#16171a,#e23d17 14%,#f0a12c 38%,#f0a12c 62%,#e23d17 86%,#16171a)}
+[data-style=papier] .fl{box-shadow:0 0 0 .5px rgba(0,0,0,.35)}
+[data-style=papier] .gcard{color:#f6f3ec;background:rgba(246,243,236,.08);border-color:rgba(246,243,236,.2);--mute:rgba(246,243,236,.6)}
+[data-style=papier] .gcard.on{color:#16171a;background:#f6f3ec}[data-style=papier] .gcard::before{display:none}
+[data-style=papier] .gdep.on h3{color:#fff}[data-style=papier] #gTop em{background:none;color:#ff5a33}
+/* 3. Libre : presque plus de cadres, le texte est posé sur la carte */
+html[data-style=libre]{--glass:rgba(9,10,13,.7);--ink:#fff;--mute:rgba(255,255,255,.66);--line:transparent;--acc:#ffb347;--fire:linear-gradient(#ffb347,#ffb347) 50% 100%/18px 2px no-repeat;--hot:#fff;--glow:none}
+[data-style=libre] :is(#title,.stack,#views){background:none;border-color:transparent;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none;text-shadow:0 1px 3px rgba(0,0,0,.6),0 0 14px rgba(0,0,0,.45)}
+[data-style=libre] .stack svg{filter:drop-shadow(0 1px 2px rgba(0,0,0,.7));width:19px;height:19px}[data-style=libre] .stack button{font-size:14px}
+[data-style=libre] .stack button.on{background:none;color:#ffb347}
+[data-style=libre] .stack button{text-shadow:0 0 2px #000,0 1px 6px rgba(0,0,0,.9)}
+[data-style=libre] .stn small,[data-style=libre] .stn span{color:#fff;opacity:.9}
+[data-style=libre] #title{padding:4px 8px}[data-style=libre] #title h1{font-size:21px}[data-style=libre] #title p{font-size:12px}
+[data-style=libre] #views button{font-size:14px;padding:7px 12px 9px;color:rgba(255,255,255,.78)}[data-style=libre] #views button.on{color:#fff}
+[data-style=libre] #views button:hover{background:none;color:#fff}
+[data-style=libre] :is(#layers,#stations,#sun,#load,.maplibregl-popup-content){border-color:transparent;text-shadow:none}
+[data-style=libre] .stn{background:none;border:0;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.8),0 0 8px rgba(0,0,0,.5)}
+[data-style=libre] :is(.dl,#sPlay){background:#fff;color:#0b0c0f}[data-style=libre] .row.on .tog{background:#ffb347}[data-style=libre] .stn::before{background:#ffb347}
+[data-style=libre] .seg button.on{background:rgba(255,255,255,.16)}[data-style=libre] #stations button.on{background:rgba(255,255,255,.12)}
+[data-style=libre] .gcard{background:none;border-color:transparent;font-size:20px;width:192px;white-space:nowrap;opacity:.5;transition:opacity .3s}[data-style=libre] .gcard.on{opacity:1}[data-style=libre] .gcard::before{background:linear-gradient(#ffb347,#ffb347) 14px 100%/21px 2px no-repeat}
+[data-style=libre] .gdep.on h3{color:#ffb347}[data-style=libre] #gTop em{background:none;color:inherit}
+#scrim{position:absolute;inset:0;z-index:3;pointer-events:none;display:none;background:linear-gradient(rgba(6,8,12,.5),transparent 110px,transparent calc(100% - 130px),rgba(6,8,12,.55)),linear-gradient(270deg,rgba(6,8,12,.55),transparent 84px)}
+[data-style=libre] body.m-station #scrim{display:block}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body class="m-intro">
 <canvas id="sky" aria-hidden="true"></canvas>
 <div id="map"></div>
+<div id="scrim"></div>
 <div id="mist"></div>
 <canvas id="intro" aria-hidden="true"></canvas>
 <div id="introT"><span>La vie en LiDAR</span></div>
@@ -222,6 +281,8 @@ body:not(.m-station) :is(#load,#stations,.maplibregl-popup){display:none!importa
       <button data-b="mix">Hybride</button>
       <button data-b="lidar">LiDAR</button>
     </div>
+    <h2>Style à l'essai</h2>
+    <div class="seg" id="styles"><button data-y="net">Net</button><button data-y="papier">Papier</button><button data-y="libre">Libre</button></div>
     <h2>Afficher</h2>
     <div>
       <div class="row" data-t="pistes">Pistes et itinéraires<div class="tog"></div></div>
@@ -826,6 +887,14 @@ $('slSeg').addEventListener('click', e => { const b = e.target.closest('[data-p]
   S.pente = b.dataset.p; map.getSource('slopes')?.setTiles([`pente://${S.pente}/{z}/{x}/{y}`]); apply(); });
 $('bases').addEventListener('click', e => { const b = e.target.closest('[data-b]'); if (b) { S.base = b.dataset.b; apply(); } });
 document.querySelectorAll('.row').forEach(r => r.addEventListener('click', () => { S[r.dataset.t] = !S[r.dataset.t]; apply(); }));
+// styles à l'essai : le choix est gardé sur l'appareil
+function setStyle(y) {
+  document.documentElement.dataset.style = y; try { localStorage.setItem('style', y); } catch (e) {}
+  $('styles').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.y === y));
+  for (const l of labels) l.w = l.h = 0;
+}
+$('styles').addEventListener('click', e => { const b = e.target.closest('[data-y]'); if (b) setStyle(b.dataset.y); });
+{ let y = null; try { y = localStorage.getItem('style'); } catch (e) {} setStyle(['net', 'papier', 'libre'].includes(y) ? y : 'net'); }
 $('bLayers').addEventListener('click', () => { $('layers').classList.toggle('open'); $('bLayers').classList.toggle('on'); });
 // Un toucher sur la carte referme le panneau des couches
 map.on('mousedown', () => { $('layers').classList.remove('open'); $('bLayers').classList.remove('on'); });
