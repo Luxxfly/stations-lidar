@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="fr" data-style="net">
+<html lang="fr" data-style="libre">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -22,8 +22,6 @@
 :root{--glass:rgba(27,18,20,.58);--ink:#fff6f0;--mute:rgba(255,232,220,.64);--line:rgba(255,214,190,.1);--acc:#ffa24d;--r:15px;--hot:#2a0a02;
 --fire:radial-gradient(130% 110% at 12% -10%,rgba(255,255,255,.42),transparent 52%),linear-gradient(112deg,#ff4a4e,#ff6a3a 34%,#ff9436 64%,#ffc956);
 --glow:0 3px 16px -3px rgba(255,98,48,.6),inset 0 1px 0 rgba(255,255,255,.35)}
-.fl{display:inline-block;width:17px;height:17px;border-radius:50%;flex:none;box-shadow:0 0 0 1px rgba(255,255,255,.28);vertical-align:-3px}
-.fl.fr{background:linear-gradient(90deg,#1b3f94 33.4%,#fff 33.4% 66.6%,#e1343f 66.6%)}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0;height:100%;background:#04060b;color:var(--ink);font:15px/1.4 "Funnel Display",-apple-system,BlinkMacSystemFont,system-ui,sans-serif;overflow:hidden;overscroll-behavior:none;-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent;-webkit-font-smoothing:antialiased}
 button{font:inherit;color:inherit}
@@ -148,10 +146,11 @@ body:not(.m-station) .maplibregl-ctrl-bottom-right{bottom:max(0px,calc(env(safe-
 #title,#tools,#views{transition:opacity .6s}
 body:not(.m-station) :is(#title,#tools,#views){opacity:0;pointer-events:none;visibility:hidden}
 body:not(.m-station) :is(#load,#stations,.maplibregl-popup){display:none!important}
-#introT{position:absolute;inset:0;z-index:7;display:grid;place-items:center;pointer-events:none;padding:0 20px 8vh;text-align:center;transition:opacity .7s,filter .7s;background:radial-gradient(ellipse 60% 22% at 50% 46%,rgba(4,6,11,.62),transparent)}
-#introT span{font-size:clamp(38px,10.5vw,104px);font-weight:700;letter-spacing:-.045em;line-height:1;color:#fff;text-shadow:0 2px 30px rgba(4,6,11,.8);opacity:0;-webkit-mask:linear-gradient(90deg,#000 45%,transparent 55%) 100% 0/220% 100%;mask:linear-gradient(90deg,#000 45%,transparent 55%) 100% 0/220% 100%}
-#introT.on span{opacity:1;-webkit-mask-position:0 0;mask-position:0 0;transition:-webkit-mask-position 1.5s cubic-bezier(.4,0,.2,1) .35s,mask-position 1.5s cubic-bezier(.4,0,.2,1) .35s,opacity .3s .35s}
-#introT.off{opacity:0;filter:blur(10px)}
+#introT{position:absolute;left:0;right:0;z-index:7;pointer-events:none;text-align:center;transition:transform 1.25s cubic-bezier(.6,0,.15,1),opacity .4s}
+#introT span{display:inline-block;font-size:clamp(34px,9.6vw,76px);font-weight:700;letter-spacing:-.02em;line-height:1;color:#fff;opacity:0;transform:translateY(10px);transition:opacity 1.1s,transform 1.4s cubic-bezier(.2,.7,.2,1)}
+#introT.on span{opacity:1;transform:none}
+#introT.off{opacity:0}
+@media(max-height:500px){#introT span{font-size:34px}}
 /* rien ne doit dépasser de l'écran : le téléphone dézoomerait toute la page */
 #mist{position:absolute;inset:0;z-index:4;pointer-events:none;opacity:0;transition:opacity .5s;background:radial-gradient(circle at 32% 38%,#fff,transparent 46%),radial-gradient(circle at 70% 62%,#f2f6fb,transparent 50%),radial-gradient(circle at 60% 22%,#e8eff8,transparent 44%),#dfe8f2}
 #mist.on{opacity:1}
@@ -159,7 +158,7 @@ body:not(.m-station) :is(#load,#stations,.maplibregl-popup){display:none!importa
 #globe.on{opacity:1;visibility:visible}
 #gDots{position:absolute;inset:0;width:100%;height:100%}
 #gDots g{transition:opacity .4s}#gDots circle{fill:#fff}
-#gDots .halo{fill:#ff6a3d;opacity:.22;transform-box:fill-box;transform-origin:center;animation:halo 2.4s ease-in-out infinite}
+#gDots .halo{fill:#ffb347;opacity:.22;transform-box:fill-box;transform-origin:center;animation:halo 2.4s ease-in-out infinite}
 #gDots .hi .halo{opacity:.55;animation-duration:1.6s}
 @keyframes halo{50%{transform:scale(1.5);opacity:.08}}
 #gTop{position:absolute;top:max(18px,calc(env(safe-area-inset-top) + 8px));left:0;right:0;text-align:center}
@@ -173,17 +172,16 @@ body:not(.m-station) :is(#load,#stations,.maplibregl-popup){display:none!importa
 .gcard{scroll-snap-align:center;flex:none;width:164px;display:flex;align-items:center;gap:10px;padding:11px 14px;border-radius:18px;cursor:pointer;text-align:left;font-size:16px;font-weight:600;line-height:1.2;letter-spacing:-.01em;color:var(--ink);background:rgba(27,18,20,.55);border:1px solid rgba(255,206,180,.16);transform:scale(.93);transition:transform .3s,box-shadow .3s,color .2s;position:relative}
 .gcard::before{content:"";position:absolute;inset:-1px;border-radius:inherit;background:var(--fire);opacity:0;transition:opacity .3s}
 .gcard>*{position:relative}.gcard small{display:block;font-size:12px;font-weight:500;letter-spacing:0;color:var(--mute);transition:color .2s}
-.gcard .fl{width:22px;height:22px}.gcard svg{width:15px;height:15px;margin-left:auto;opacity:0;transition:opacity .3s}
+.gcard svg{width:15px;height:15px;margin-left:auto;opacity:0;transition:opacity .3s}
 .gcard.on{transform:none;color:var(--hot);box-shadow:0 8px 26px -8px rgba(255,98,48,.7)}.gcard.on::before,.gcard.on svg{opacity:1}.gcard.on small{color:rgba(42,10,2,.72)}
 .gcard:active{transform:scale(.95)}
 .garr{display:none;border:0;background:none;color:rgba(255,236,226,.7);width:34px;height:34px;border-radius:50%;margin-bottom:25px;cursor:pointer;place-items:center;flex:none}
 .garr svg{width:18px;height:18px}.garr:hover{background:rgba(255,235,220,.12);color:#fff}.garr:disabled{opacity:.25;cursor:default}
 @media(pointer:fine) and (min-width:560px){.garr{display:grid}}
 @media(max-height:500px){.gdep h3{display:none}#gCar{bottom:4px}.gcard{padding:7px 12px}.garr{margin-bottom:18px}}
-/* ---------- trois styles à l'essai (html[data-style]) ---------- */
+/* ---------- style Libre : angles droits, presque plus de cadres ---------- */
 html[data-style]{--r:4px}
 .gcard span,.gcard b{white-space:nowrap}
-.fl,.gcard .fl{width:21px;height:14px;border-radius:1.5px;box-shadow:0 0 0 .5px rgba(255,255,255,.4);vertical-align:-1px}
 #title,.stn,.maplibregl-popup-content,.seg,.dl,.gcard,#err{border-radius:var(--r)}
 .seg button,#views button,#stations button{border-radius:2px}
 .stack button.on{width:35px;height:35px;margin:0;border-radius:0}
@@ -197,30 +195,6 @@ html[data-style]{--r:4px}
 #stations button.on small,.gcard.on small{color:inherit;opacity:.7}
 .gcard{transform:none}.gcard.on{box-shadow:none}
 .maplibregl-ctrl-attrib{border-radius:3px!important}
-/* 1. Net : graphite, angles vifs, un seul trait de couleur sous ce qui est choisi */
-html[data-style=net]{--trait:linear-gradient(90deg,#ff3a3a,#ff8a2a,#ffd23f);--glass:rgba(14,15,17,.86);--ink:#f5f5f3;--mute:rgba(245,245,243,.58);--line:rgba(255,255,255,.09);--acc:#ff8b3d;
- --fire:var(--trait) 0 100%/100% 2px no-repeat,rgba(255,255,255,.09);--hot:#fff;--glow:none}
-[data-style=net] :is(.glass,.maplibregl-popup-content){border-color:rgba(255,255,255,.1);box-shadow:0 8px 24px rgba(0,0,0,.3)}
-[data-style=net] .stn{background:rgba(14,15,17,.86);border-color:rgba(255,255,255,.1)}
-[data-style=net] .stack button.on{background:linear-gradient(#ff3a3a,#ff8a2a,#ffd23f) 100% 0/2px 100% no-repeat,rgba(255,255,255,.09)}
-[data-style=net] :is(.dl,#sPlay){background:#f5f5f3;color:#0e0f11}
-[data-style=net] .row.on .tog,[data-style=net] .stn::before{background:#ff7a35}
-[data-style=net] .gcard{background:rgba(255,255,255,.04);border-color:rgba(255,255,255,.12)}[data-style=net] .gcard.on{background:none}
-[data-style=net] .gdep.on h3{color:#fff}
-/* 2. Papier : panneaux clairs et opaques comme une carte imprimée, noir franc et vermillon */
-html[data-style=papier]{--glass:#f6f3ec;--ink:#16171a;--mute:#6a675f;--line:rgba(20,20,20,.13);--acc:#c9300f;--fire:#16171a;--hot:#f6f3ec;--glow:none}
-[data-style=papier] :is(.glass,.maplibregl-popup-content){border:0;box-shadow:0 2px 0 rgba(0,0,0,.25),0 8px 22px rgba(0,0,0,.22);backdrop-filter:none;-webkit-backdrop-filter:none}
-[data-style=papier] .stn{background:#f6f3ec;border:0;color:#16171a}
-[data-style=papier] :is(.stn::before,.row.on .tog,.bar i){background:#e23d17}[data-style=papier] .row.on .tog::after{background:#fff}[data-style=papier] .stn::before{background:#e23d17}
-[data-style=papier] .bar i{background:#e23d17}[data-style=papier] .tog{background:rgba(20,20,20,.2)}[data-style=papier] .seg{background:rgba(20,20,20,.07)}
-[data-style=papier] #sDate{color-scheme:light}[data-style=papier] .note.ok{color:#23713b}
-[data-style=papier] #sR::-webkit-slider-thumb{background:#16171a}[data-style=papier] #sR::-moz-range-thumb{background:#16171a}
-[data-style=papier] #sR::-webkit-slider-runnable-track{background:linear-gradient(90deg,#16171a,#e23d17 14%,#f0a12c 38%,#f0a12c 62%,#e23d17 86%,#16171a)}
-[data-style=papier] .fl{box-shadow:0 0 0 .5px rgba(0,0,0,.35)}
-[data-style=papier] .gcard{color:#f6f3ec;background:rgba(246,243,236,.08);border-color:rgba(246,243,236,.2);--mute:rgba(246,243,236,.6)}
-[data-style=papier] .gcard.on{color:#16171a;background:#f6f3ec}[data-style=papier] .gcard::before{display:none}
-[data-style=papier] .gdep.on h3{color:#fff}[data-style=papier] #gTop em{background:none;color:#ff5a33}
-/* 3. Libre : presque plus de cadres, le texte est posé sur la carte */
 html[data-style=libre]{--glass:rgba(9,10,13,.7);--ink:#fff;--mute:rgba(255,255,255,.66);--line:transparent;--acc:#ffb347;--fire:linear-gradient(#ffb347,#ffb347) 50% 100%/18px 2px no-repeat;--hot:#fff;--glow:none}
 [data-style=libre] :is(#title,.stack,#views){background:none;border-color:transparent;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none;text-shadow:0 1px 3px rgba(0,0,0,.6),0 0 14px rgba(0,0,0,.45)}
 [data-style=libre] .stack svg{filter:drop-shadow(0 1px 2px rgba(0,0,0,.7));width:19px;height:19px}[data-style=libre] .stack button{font-size:14px}
@@ -231,10 +205,11 @@ html[data-style=libre]{--glass:rgba(9,10,13,.7);--ink:#fff;--mute:rgba(255,255,2
 [data-style=libre] #views button{font-size:14px;padding:7px 12px 9px;color:rgba(255,255,255,.78)}[data-style=libre] #views button.on{color:#fff}
 [data-style=libre] #views button:hover{background:none;color:#fff}
 [data-style=libre] :is(#layers,#stations,#sun,#load,.maplibregl-popup-content){border-color:transparent;text-shadow:none}
-[data-style=libre] .stn{background:none;border:0;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.8),0 0 8px rgba(0,0,0,.5)}
+[data-style=libre] .stn{background:none;border:0;color:#fff;text-shadow:0 0 2px rgba(0,0,0,.9),0 1px 3px rgba(0,0,0,.8),0 0 10px rgba(0,0,0,.6)}
 [data-style=libre] :is(.dl,#sPlay){background:#fff;color:#0b0c0f}[data-style=libre] .row.on .tog{background:#ffb347}[data-style=libre] .stn::before{background:#ffb347}
 [data-style=libre] .seg button.on{background:rgba(255,255,255,.16)}[data-style=libre] #stations button.on{background:rgba(255,255,255,.12)}
-[data-style=libre] .gcard{background:none;border-color:transparent;font-size:20px;width:192px;white-space:nowrap;opacity:.5;transition:opacity .3s}[data-style=libre] .gcard.on{opacity:1}[data-style=libre] .gcard::before{background:linear-gradient(#ffb347,#ffb347) 14px 100%/21px 2px no-repeat}
+[data-style=libre] .gcard{background:none;border-color:transparent;font-size:20px;width:192px;white-space:nowrap;opacity:.5;transition:opacity .3s}[data-style=libre] .gcard.on{opacity:1}[data-style=libre] .gcard::before{background:linear-gradient(#ffb347,#ffb347) 50% 100%/18px 2px no-repeat}
+[data-style=libre] .gcard{justify-content:center;text-align:center}
 [data-style=libre] .gdep.on h3{color:#ffb347}[data-style=libre] #gTop em{background:none;color:inherit}
 #scrim{position:absolute;inset:0;z-index:3;pointer-events:none;display:none;background:linear-gradient(rgba(6,8,12,.5),transparent 110px,transparent calc(100% - 130px),rgba(6,8,12,.55)),linear-gradient(270deg,rgba(6,8,12,.55),transparent 84px)}
 [data-style=libre] body.m-station #scrim{display:block}
@@ -254,12 +229,12 @@ html[data-style=libre]{--glass:rgba(9,10,13,.7);--ink:#fff;--mute:rgba(255,255,2
 <div id="stations" class="glass">
   <!-- par département, du nord au sud : le carrousel de la planète reprend cette liste -->
   <h4>Haute-Savoie</h4>
-  <button data-s="clusaz"><i class="fl fr" role="img" aria-label="France"></i><span>La Clusaz<small>Aravis</small></span></button>
+  <button data-s="clusaz"><span>La Clusaz<small>Aravis</small></span></button>
   <h4>Savoie</h4>
-  <button data-s="plagne"><i class="fl fr" role="img" aria-label="France"></i><span>La Plagne<small>Paradiski</small></span></button>
+  <button data-s="plagne"><span>La Plagne<small>Paradiski</small></span></button>
   <h4>Hautes-Alpes</h4>
-  <button data-s="grave"><i class="fl fr" role="img" aria-label="France"></i><span>La Grave – La Meije<small>Oisans</small></span></button>
-  <button data-s="ceillac"><i class="fl fr" role="img" aria-label="France"></i><span>Ceillac<small>Queyras</small></span></button>
+  <button data-s="grave"><span>La Grave – La Meije<small>Oisans</small></span></button>
+  <button data-s="ceillac"><span>Ceillac<small>Queyras</small></span></button>
 </div>
 
 <div id="tools">
@@ -281,8 +256,6 @@ html[data-style=libre]{--glass:rgba(9,10,13,.7);--ink:#fff;--mute:rgba(255,255,2
       <button data-b="mix">Hybride</button>
       <button data-b="lidar">LiDAR</button>
     </div>
-    <h2>Style à l'essai</h2>
-    <div class="seg" id="styles"><button data-y="net">Net</button><button data-y="papier">Papier</button><button data-y="libre">Libre</button></div>
     <h2>Afficher</h2>
     <div>
       <div class="row" data-t="pistes">Pistes et itinéraires<div class="tog"></div></div>
@@ -887,14 +860,6 @@ $('slSeg').addEventListener('click', e => { const b = e.target.closest('[data-p]
   S.pente = b.dataset.p; map.getSource('slopes')?.setTiles([`pente://${S.pente}/{z}/{x}/{y}`]); apply(); });
 $('bases').addEventListener('click', e => { const b = e.target.closest('[data-b]'); if (b) { S.base = b.dataset.b; apply(); } });
 document.querySelectorAll('.row').forEach(r => r.addEventListener('click', () => { S[r.dataset.t] = !S[r.dataset.t]; apply(); }));
-// styles à l'essai : le choix est gardé sur l'appareil
-function setStyle(y) {
-  document.documentElement.dataset.style = y; try { localStorage.setItem('style', y); } catch (e) {}
-  $('styles').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.y === y));
-  for (const l of labels) l.w = l.h = 0;
-}
-$('styles').addEventListener('click', e => { const b = e.target.closest('[data-y]'); if (b) setStyle(b.dataset.y); });
-{ let y = null; try { y = localStorage.getItem('style'); } catch (e) {} setStyle(['net', 'papier', 'libre'].includes(y) ? y : 'net'); }
 $('bLayers').addEventListener('click', () => { $('layers').classList.toggle('open'); $('bLayers').classList.toggle('on'); });
 // Un toucher sur la carte referme le panneau des couches
 map.on('mousedown', () => { $('layers').classList.remove('open'); $('bLayers').classList.remove('on'); });
@@ -1257,7 +1222,7 @@ const cards = []; let CARD = null;
 for (const el of $('stations').children) {
   if (el.tagName === 'H4') { const g = document.createElement('section'); g.className = 'gdep'; g.innerHTML = `<h3>${esc(el.textContent)}</h3><div></div>`; $('gRail').append(g); continue; }
   const id = el.dataset.s, st = STATIONS[id], b = document.createElement('button'), dep = $('gRail').lastElementChild;
-  b.className = 'gcard'; b.innerHTML = `${el.querySelector('.fl').outerHTML}<span>${esc(st.short)}<small>${esc(el.querySelector('small').textContent)}</small></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>`;
+  b.className = 'gcard'; b.innerHTML = `<span>${esc(st.short)}<small>${esc(el.querySelector('small').textContent)}</small></span>`;
   const dot = document.createElementNS('http://www.w3.org/2000/svg', 'g'); dot.innerHTML = '<circle class="halo" r="9"/><circle r="2.6"/>';
   $('gDots').append(dot); dep.lastElementChild.append(b);
   const c = {id, b, dot, dep, c: Object.values(st.views)[0].center}; cards.push(c);
@@ -1384,12 +1349,18 @@ async function intro() {
   map.jumpTo({center: [spin(0), HOME[1]], zoom: g0.zoom});
   for (let x = 0; x < 8; x++) for (let y = 1; y < 7; y++) rasterTile('esri', 3, x, y).catch(() => {});
   let skip = false; const onSkip = () => { skip = true; }; addEventListener('pointerdown', onSkip); addEventListener('keydown', onSkip);
+  tx.style.top = Math.max(14, g0.h * .485 - g0.R * .93 - parseFloat(getComputedStyle(tx.firstElementChild).fontSize)) + 'px'; // toujours au-dessus du sommet
   tx.classList.add('on');
+  // le titre rapetisse et monte prendre la place de celui de la planète
+  const dock = () => { if (dock.ok) return; dock.ok = true;
+    const a = tx.firstElementChild.getBoundingClientRect(), b = document.querySelector('#gTop b').getBoundingClientRect(), t = tx.getBoundingClientRect(), k = 19 / parseFloat(getComputedStyle(tx.firstElementChild).fontSize);
+    tx.style.transformOrigin = '50% 0'; tx.style.transform = `translateY(${b.top + b.height / 2 - t.top - (a.top + a.height / 2 - t.top) * k}px) scale(${k})`; };
   const finish = async quick => {
+    dock();
     removeEventListener('pointerdown', onSkip); removeEventListener('keydown', onSkip);
-    tx.classList.add('off'); $('map').style.opacity = 1; cv.style.transition = 'opacity .5s'; cv.style.opacity = 0;
+    $('map').style.opacity = 1; setTimeout(() => tx.classList.add('off'), quick ? 900 : 300); cv.style.transition = 'opacity .5s'; cv.style.opacity = 0;
     if (quick) map.jumpTo({center: [spin(END), HOME[1]], zoom: globeSize().zoom});
-    INTRO = false; showGlobe(); await wait(700); tx.remove(); cv.remove();
+    INTRO = false; showGlobe(); await wait(quick ? 1300 : 700); tx.remove(); cv.remove();
   };
   const gl = CALM ? null : cv.getContext('webgl', {antialias: true, alpha: true, premultipliedAlpha: true});
   if (!gl) { await wait(CALM ? 1400 : 2200); return finish(true); }
@@ -1413,34 +1384,34 @@ async function intro() {
   for (let j = 0; j < NY - 1; j++) for (let i = 0; i < NX - 1; i++) { const a = j * NX + i; I.set([a, a + 1, a + NX, a + 1, a + NX + 1, a + NX], q); q += 6; }
   const sh = (t, s) => { const x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x); return x; }, P = gl.createProgram();
   gl.attachShader(P, sh(gl.VERTEX_SHADER, `
-    attribute vec4 aT; attribute vec2 aN; uniform vec2 uV; uniform float uScan, uM, uYaw, uS, uR, uD, uLng, uLat, uL0;
+    attribute vec4 aT; attribute vec2 aN; uniform vec2 uV; uniform float uScan, uM, uYaw, uS, uR, uD;
     varying vec4 vA; varying vec4 vB; varying vec3 vC;
     void main() {
-      float beam = uScan - (aT.x + 1.) * .5, up = smoothstep(0., .42, beam), ca = cos(uYaw), sa = sin(uYaw), e = .44, z = aT.z * ${(NY / NX * 1.4).toFixed(4)};
-      vec3 p = vec3(aT.x * ca - z * sa, aT.y * up - .3, aT.x * sa + z * ca);
+      float z0 = aT.z * ${(NY / NX * 1.4).toFixed(4)}, rr = length(vec2(aT.x, z0)), beam = uScan - rr, isle = 1. - smoothstep(.5, .98, rr), up = smoothstep(0., .6, beam) * isle, ca = cos(uYaw), sa = sin(uYaw), e = .42, z = z0;
+      vec3 p = vec3(aT.x * ca - z * sa, aT.y * 1.2 * up - .3, aT.x * sa + z * ca);
       float yy = p.y * cos(e) - p.z * sin(e), zz = p.z * cos(e) + p.y * sin(e), f = 3.4 / (3.4 - zz);
-      vec2 a = vec2(p.x, yy) * f * uS + vec2(0., -.09 * uV.y);
-      float d = abs(aT.x) * .38, m = smoothstep(d, d + .62, uM), lon = uL0 + aT.x * 3.14159265, lat = -aT.z * 1.5707963, lo = lon - uLng, cl = cos(lat);
-      vec3 q = vec3(cl * sin(lo), sin(lat), cl * cos(lo));
-      q = vec3(q.x, q.y * cos(uLat) - q.z * sin(uLat), q.y * sin(uLat) + q.z * cos(uLat));
-      q *= 1. + aT.y * .5 * (1. - m) * m;
+      vec2 a = vec2(p.x, yy) * f * uS + vec2(0., -.03 * uV.y);
+      float d = (1. - min(rr, 1.)) * .3, m = smoothstep(d, d + .7, uM), th = min(rr, 1.) * 1.5707963;
+      vec3 q = vec3(vec2(aT.x * ca - z * sa, -(aT.x * sa + z * ca)) / max(rr, .0001) * sin(th), cos(th));
       vec2 b = q.xy * uR * uD / (uD + uR - q.z * uR);
-      vA = vec4(aT.w, aN, m); vB = vec4(aT.xz, beam, 0.); vC = vec3(lon / 6.2831853 + .5, lat, q.z);
+      vA = vec4(aT.w * mix(.35, 1., isle), aN, m); vB = vec4(rr, isle, beam, 0.); vC = q;
       gl_Position = vec4(mix(a, b, m) / uV * 2., mix(-zz * .3, -q.z * .5, m), 1.);
     }`));
-  gl.attachShader(P, sh(gl.FRAGMENT_SHADER, `precision highp float; varying vec4 vA; varying vec4 vB; varying vec3 vC; uniform sampler2D uE; uniform float uFade, uHas;
+  gl.attachShader(P, sh(gl.FRAGMENT_SHADER, `precision highp float; varying vec4 vA; varying vec4 vB; varying vec3 vC; uniform sampler2D uE; uniform float uFade, uHas, uLng, uLat;
     vec3 ramp(float t) {
-      vec3 c = mix(vec3(.07,.10,.34), vec3(.11,.36,.80), smoothstep(0., .2, t));
-      c = mix(c, vec3(.28,.76,.82), smoothstep(.16, .40, t)); c = mix(c, vec3(.98,.80,.52), smoothstep(.36, .60, t));
-      c = mix(c, vec3(.99,.50,.42), smoothstep(.56, .78, t)); return mix(c, vec3(1.,.95,.92), smoothstep(.76, .97, t)); }
+      // nuit bleue dans les vallées, lumière ambrée puis blanche sur les sommets
+      vec3 c = mix(vec3(.02,.04,.10), vec3(.07,.15,.33), smoothstep(0., .28, t));
+      c = mix(c, vec3(.36,.29,.42), smoothstep(.24, .46, t)); c = mix(c, vec3(.93,.52,.27), smoothstep(.42, .62, t));
+      c = mix(c, vec3(1.,.74,.36), smoothstep(.60, .76, t)); return mix(c, vec3(1.,.96,.90), smoothstep(.74, .93, t)); }
     void main() {
       float m = vA.w, s = clamp(.86 + vA.y * .34 + vA.z * .12, .34, 1.3), glow = exp(-max(vB.z, 0.) * 7.);
-      vec3 land = ramp(vA.x) * s + vec3(.55,.75,1.) * glow * .5;
-      float edge = smoothstep(0., .16, 1. - abs(vB.x)) * smoothstep(0., .2, 1. - abs(vB.y)) * smoothstep(0., .2, vB.z);
-      float y = .5 - log(tan(.78539816 + clamp(vC.y, -1.48, 1.48) * .5)) / 6.2831853;
-      vec3 e = mix(vec3(.10,.24,.42), texture2D(uE, vec2(vC.x, y)).rgb * 1.12, uHas);
+      vec3 land = ramp(vA.x) * s + vec3(1.,.70,.36) * glow * .35;
+      float edge = (1. - smoothstep(.62, .97, vB.x)) * smoothstep(0., .2, vB.z);
+      vec3 g = normalize(vC); g = vec3(g.x, g.y * cos(uLat) + g.z * sin(uLat), g.z * cos(uLat) - g.y * sin(uLat));
+      float x = fract((uLng + atan(g.x, g.z)) / 6.2831853 + .5), y = .5 - log(tan(.78539816 + clamp(asin(clamp(g.y, -1., 1.)), -1.48, 1.48) * .5)) / 6.2831853;
+      vec3 e = mix(vec3(.10,.24,.42), texture2D(uE, vec2(x, y)).rgb * 1.12, uHas);
       float rim = 1. - smoothstep(0., .45, vC.z); e += vec3(.35,.6,1.) * rim * .22;
-      float a = mix(edge, 1., m) * uFade; if (a < .004) discard;
+      float a = mix(edge, 1. - smoothstep(.985, 1., vB.x), m) * uFade; if (a < .004) discard;
       gl_FragColor = vec4(mix(land, e, smoothstep(.25, .95, m)) * a, a);
     }`));
   gl.linkProgram(P);
@@ -1450,8 +1421,8 @@ async function intro() {
   for (const [nm, c, off] of [['aT', 4, 0], ['aN', 2, 16]]) { const l = gl.getAttribLocation(P, nm); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, c, gl.FLOAT, false, 24, off); }
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, I, gl.STATIC_DRAW);
   gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
-  if (earth) { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, earth); gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); }
-  const U = {}; for (const u of ['uV', 'uScan', 'uM', 'uYaw', 'uS', 'uR', 'uD', 'uLng', 'uLat', 'uL0', 'uFade', 'uHas']) U[u] = gl.getUniformLocation(P, u);
+  if (earth) { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, earth); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); }
+  const U = {}; for (const u of ['uV', 'uScan', 'uM', 'uYaw', 'uS', 'uR', 'uD', 'uLng', 'uLat', 'uFade', 'uHas']) U[u] = gl.getUniformLocation(P, u);
   gl.enable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.uniform1f(U.uHas, earth ? 1 : 0);
   const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
   let T = 0, last = performance.now();
@@ -1463,21 +1434,21 @@ async function intro() {
       const g = globeSize(), dpr = Math.min(devicePixelRatio, 2);
       if (cv.width !== Math.round(g.w * dpr) || cv.height !== Math.round(g.h * dpr)) { cv.width = Math.round(g.w * dpr); cv.height = Math.round(g.h * dpr); gl.viewport(0, 0, cv.width, cv.height); }
       const lng = spin(T);
-      if (T > 2.4) tx.classList.add('off');
+      if (T > 2.5) dock();
       if (T > 3) { map.jumpTo({center: [lng, HOME[1]], zoom: g.zoom}); $('map').style.opacity = ss(4.3, 4.8, T); }
       const fade = 1 - ss(4.6, 5.3, T);
       gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
       if (fade > 0) {
         gl.uniform2f(U.uV, g.w, g.h); gl.uniform1f(U.uScan, ss(-.1, 2.1, T) * 1.5); gl.uniform1f(U.uM, ss(2.5, 4.3, T)); gl.uniform1f(U.uYaw, .32 - T * .11);
-        gl.uniform1f(U.uS, Math.max(g.w * .56, Math.min(g.h * .5, g.w * .4))); gl.uniform1f(U.uR, g.R); gl.uniform1f(U.uD, g.D); gl.uniform1f(U.uLng, lng * RAD); gl.uniform1f(U.uL0, spin(3.4) * RAD); gl.uniform1f(U.uLat, HOME[1] * RAD);
+        gl.uniform1f(U.uS, g.R * 1.04); gl.uniform1f(U.uR, g.R); gl.uniform1f(U.uD, g.D); gl.uniform1f(U.uLng, lng * RAD); gl.uniform1f(U.uLat, HOME[1] * RAD);
         gl.uniform1f(U.uFade, fade); gl.drawElements(gl.TRIANGLES, I.length, gl.UNSIGNED_SHORT, 0);
       }
       requestAnimationFrame(frame);
     };
     requestAnimationFrame(frame);
   });
-  gl.getExtension('WEBGL_lose_context')?.loseContext();
   await finish(skip);
+  gl.getExtension('WEBGL_lose_context')?.loseContext();
 }
 (() => { // ciel étoilé, dessiné une seule fois
   const c = $('sky'), d = Math.min(devicePixelRatio, 2), w = c.width = Math.max(screen.width, innerWidth) * d, h = c.height = Math.max(screen.height, innerHeight) * d, g = c.getContext('2d');
