@@ -213,6 +213,10 @@ html[data-style=libre]{--glass:rgba(9,10,13,.7);--ink:#fff;--mute:rgba(255,255,2
 #scrim{position:absolute;inset:0;z-index:3;pointer-events:none;display:none;background:linear-gradient(rgba(6,8,12,.5),transparent 110px,transparent calc(100% - 130px),rgba(6,8,12,.55)),linear-gradient(270deg,rgba(6,8,12,.55),transparent 84px)}
 [data-style=libre] body.m-station #scrim{display:block}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+body.neige .lbl{text-shadow:0 0 3px rgba(8,16,32,.95),0 1px 3px rgba(8,16,32,.9),0 0 12px rgba(8,16,32,.75)}
+body.neige #views button,body.neige #title{text-shadow:0 0 4px rgba(8,16,32,.8),0 0 14px rgba(8,16,32,.7)}
+body.neige #tools svg{filter:drop-shadow(0 0 3px rgba(8,16,32,.75))}
+#flocons{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:4}
 </style>
 </head>
 <body class="m-intro">
@@ -266,6 +270,7 @@ html[data-style=libre]{--glass:rgba(9,10,13,.7);--ink:#fff;--mute:rgba(255,255,2
       <div class="row" data-t="pistes">Pistes et itinéraires<div class="tog"></div></div>
       <div class="row" data-t="lifts">Remontées mécaniques<div class="tog"></div></div>
       <div class="row" data-t="labels">Noms et altitudes<div class="tog"></div></div>
+      <div class="row" data-t="neige">Neige<div class="tog"></div></div>
       <div class="row" data-t="slopes">Pentes<div class="tog"></div></div>
       <div id="slLeg"><div class="seg" id="slSeg"><button data-p="all">Toutes</button><button data-p="avy">Avalanche</button></div><div id="slBar"></div><div id="slTk"></div></div>
       <div class="legend"><span><i style="background:#34c759"></i>Verte</span><span><i style="background:#0a84ff"></i>Bleue</span><span><i style="background:#ff3b30"></i>Rouge</span><span><i style="background:#1c1c1e"></i>Noire</span><span><i style="background:#ff9f0a"></i>Freeride</span></div>
@@ -610,11 +615,11 @@ function elevTile(z, x, y) {
   if (ELEV.size > ELEVMAX) ELEV.delete(ELEV.keys().next().value);
   return p;
 }
-async function penteTile(mode, z, x, y) {
+// Relief d'une tuile avec ses bords, lissé sur lis mètres : sert aux pentes et à la neige
+async function relief(z, x, y, lis, marge = 1) {
   const mid = await elevTile(z, x, y), W = Math.sqrt(mid.length), n = 2 ** z;
   const res = 40075016.7 / n / W / Math.cosh(Math.PI * (1 - 2 * (y + .5) / n)); // mètres par pixel
-  // Lissage d'environ 7 m : garde les couloirs et les barres, efface le grain des blocs
-  const sg = 7 / res, R = sg < .4 ? 0 : Math.ceil(sg * 2.5), pad = R + 1, S = W + 2 * pad;
+  const sg = lis / res, R = sg < .4 ? 0 : Math.ceil(sg * 2.5), pad = R + marge, S = W + 2 * pad;
   // Les 8 tuiles voisines complètent les bords : aucune couture entre les tuiles
   const nb = await Promise.all([-1, 0, 1].flatMap(j => [-1, 0, 1].map(i => i || j ? elevTile(z, x + i, y + j).catch(() => null) : mid)));
   let a = new Float32Array(S * S);
@@ -629,6 +634,11 @@ async function penteTile(mode, z, x, y) {
     a = new Float32Array(S * S);
     for (let j = R; j < S - R; j++) for (let i = R; i < S - R; i++) { const o = j * S + i; let v = b[o] * K[0]; for (let q = 1; q <= R; q++) v += (b[o - q * S] + b[o + q * S]) * K[q]; a[o] = v; }
   }
+  return {a, W, S, pad, res};
+}
+async function penteTile(mode, z, x, y) {
+  // Lissage d'environ 7 m : garde les couloirs et les barres, efface le grain des blocs
+  const {a, W, S, pad, res} = await relief(z, x, y, 7);
   const out = new ImageData(W, W), px = new Uint32Array(out.data.buffer), lut = PENTE[mode].lut, q = 1 / (8 * res), D = 720 / Math.PI;
   for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) {
     const o = (j + pad) * S + i + pad, A = a[o - S - 1], B = a[o - S], C = a[o - S + 1], E = a[o - 1], F = a[o + 1], G = a[o + S - 1], H = a[o + S], I = a[o + S + 1];
@@ -641,6 +651,65 @@ maplibregl.addProtocol('pente', async params => {
   const [mode, z, x, y] = params.url.slice(8).split('/');
   return {data: await penteTile(mode, +z, +x, +y)};
 });
+
+/* ---------- neige : posée selon la pente, les creux, l'altitude et la forêt (relief LiDAR + photo) ---------- */
+const doux = (a, b, v) => { v = (v - a) / (b - a); v = v < 0 ? 0 : v > 1 ? 1 : v; return v * v * (3 - 2 * v); };
+async function neigeTile(z, x, y) {
+  const [{a, W, S, pad, res}, photo] = await Promise.all([relief(z, x, y, 3, 6),
+    rasterTile(photoBord(z, x, y) ? 'esri' : 'ortho', z, x, y).then(b => createImageBitmap(new Blob([b]))).catch(() => null)]);
+  let ph = null, mou = null, gr = null; // gr : le grain de la photo (une forêt est granuleuse, un alpage est lisse) ; mou : la même photo floutée, pour repérer la forêt sans voir les carrés du JPEG
+  if (photo) { const cv = document.createElement('canvas'); cv.width = cv.height = W; const g = cv.getContext('2d', {willReadFrequently: true}); g.drawImage(photo, 0, 0, W, W); ph = g.getImageData(0, 0, W, W).data;
+    const c2 = document.createElement('canvas'), w2 = c2.width = c2.height = W >> 3; const g2 = c2.getContext('2d'); g2.imageSmoothingQuality = g.imageSmoothingQuality = 'high'; g2.drawImage(cv, 0, 0, w2, w2);
+    g.drawImage(c2, 0, 0, W, W); mou = g.getImageData(0, 0, W, W).data;
+    gr = new Float32Array((w2 + 1) * (w2 + 1));
+    for (let v = 0; v < w2; v++) for (let u = 0; u < w2; u++) { let m = 0, m2 = 0; for (let j = 0; j < 8; j += 2) for (let i = 0; i < 8; i += 2) { const l = ph[((v * 8 + j) * W + u * 8 + i) * 4 + 1]; m += l; m2 += l * l; } gr[v * (w2 + 1) + u] = Math.sqrt(Math.max(0, m2 / 16 - m * m / 256)); } }
+  const out = new ImageData(W, W), p = out.data, q = 1 / (8 * res), d = Math.min(6, Math.max(1, Math.round(10 / res))), dm = 1 / (d * res);
+  const w3 = W >> 3, presGrain = 1 - doux(5, 16, res), grain = (i, j) => { // grain lissé entre les blocs de 8 pixels
+    const u = Math.min(w3 - 1.001, Math.max(0, i / 8 - .5)), v = Math.min(w3 - 1.001, Math.max(0, j / 8 - .5)), a0 = u | 0, b0 = v | 0, f = u - a0, e = v - b0, o = b0 * (w3 + 1) + a0;
+    return (gr[o] * (1 - f) + gr[o + 1] * f) * (1 - e) + (gr[o + w3 + 1] * (1 - f) + gr[o + w3 + 2] * f) * e; };
+  // de loin, le relief est moyenné donc moins raide : le seuil où la neige ne tient plus suit
+  const loin = doux(10, 70, res), k = 1 - .3 * doux(4, 60, res), T0 = Math.tan(36 * k * Math.PI / 180), T1 = Math.tan(57 * k * Math.PI / 180);
+  for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) {
+    const o = (j + pad) * S + i + pad, t = (j * W + i) * 4, h = a[o], A = a[o - S - 1], B = a[o - S], C = a[o - S + 1], E = a[o - 1], F = a[o + 1], G = a[o + S - 1], H = a[o + S], I = a[o + S + 1];
+    const dx = (C + 2 * F + I - A - 2 * E - G) * q, dy = (G + 2 * H + I - A - 2 * B - C) * q, pente = Math.sqrt(dx * dx + dy * dy);
+    const creux = ((a[o - d] + a[o + d] + a[o - d * S] + a[o + d * S]) / 4 - h) * dm; // couloirs : positif, arêtes : négatif
+    let foret = 0, lum = 128;
+    if (ph) {
+      lum = .3 * ph[t] + .59 * ph[t + 1] + .11 * ph[t + 2];
+      const R = mou[t], V = mou[t + 1], L = mou[t + 2], lm = .3 * R + .59 * V + .11 * L;
+      foret = (1 - doux(70, 100, lm * .85 + lum * .15)) * doux(-7, 2, V - Math.max(R, L * .96)) * doux(.02, .07, pente) * (1 - doux(2100, 2350, h));
+      if (foret > .01 && presGrain) foret *= 1 - presGrain * (1 - Math.max(doux(1.2, 4, grain(i, j)), 1 - doux(46, 64, lm)));
+    }
+    foret *= 1 - .75 * loin; // de loin, clairières et forêts se mélangent dans un même pixel
+    const bas = doux(500, 1050, h + (lum - 110) * 2 + creux * 300);
+    let tient = 1 - doux(T0, T1, pente - creux * 1.5 - (lum - 120) * .0012);
+    // lumière du nord-ouest, comme l'ombrage de la carte : blanc au soleil, bleu à l'ombre
+    const nz = 1 / Math.sqrt(1 + dx * dx + dy * dy), jour = Math.max(0, (.5 * dx + .5 * dy + .707) * nz), e = Math.min(1, Math.max(0, (jour - .08) / .9)), e2 = e * (1.35 - .35 * e);
+    const nr = 84 + 168 * e2, nv = 112 + 141 * e2, nb = 166 + 89 * e2;
+    // sous la forêt et sur la roche nue, un voile froid : le vert de l'été s'éteint
+    const voile = foret * (.13 + .3 * loin + .34 * doux(34, 92, lum)) + (1 - foret) * .42, n = tient * (1 - foret);
+    const al = bas * (voile + (.97 - voile) * n), m = n;
+    p[t] = nr * m + (150 + 60 * e) * (1 - m); p[t + 1] = nv * m + (160 + 58 * e) * (1 - m); p[t + 2] = nb * m + (178 + 54 * e) * (1 - m); p[t + 3] = al * 255;
+  }
+  return createImageBitmap(out);
+}
+maplibregl.addProtocol('neige', async params => {
+  const [z, x, y] = params.url.slice(8).split('/');
+  return {data: await neigeTile(+z, +x, +y)};
+});
+// Quelques secondes de flocons quand on allume la neige, puis plus rien : la carte reste fluide
+function flocons() {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches || $('flocons')) return;
+  const c = document.createElement('canvas'), g = c.getContext('2d'), w = innerWidth, h = innerHeight, D = Math.min(2, devicePixelRatio || 1), t0 = performance.now(), DUR = 7000;
+  c.id = 'flocons'; c.width = w * D; c.height = h * D; document.body.append(c); g.scale(D, D); g.fillStyle = '#fff';
+  const F = Array.from({length: Math.round(Math.min(220, w * h / 5000))}, () => { const r = Math.random(); return {x: Math.random() * w, y: Math.random() * h, r: .6 + r * r * 2.6, v: 30 + r * 80, p: Math.random() * 6.3}; });
+  (function pas(now) {
+    const t = now - t0; if (t > DUR || !S.neige) { c.remove(); return; }
+    g.clearRect(0, 0, w, h); const vis = Math.min(1, t / 900) * Math.min(1, (DUR - t) / 2200);
+    for (const f of F) { const y = (f.y + f.v * t / 1000) % (h + 10) - 5, x = (f.x + Math.sin(t / 1100 + f.p) * 14 + f.v * .12 * t / 1000) % w; g.globalAlpha = vis * (.35 + f.r * .17); g.beginPath(); g.arc(x, y, f.r, 0, 6.3); g.fill(); }
+    requestAnimationFrame(pas);
+  })(t0);
+}
 
 var OFFREADY = false;
 /* ---------- stations ---------- */
@@ -780,7 +849,7 @@ function goView(v, duration, ease) {
   };
   if (Math.abs(e0 - ST().elev) > 1) requestAnimationFrame(f);
 }
-const S = {base: 'mix', pistes: true, lifts: true, labels: true, slopes: false, t3d: true, pente: 'all'};
+const S = {base: 'mix', pistes: true, lifts: true, labels: true, slopes: false, neige: false, t3d: true, pente: 'all'};
 
 const pisteColor = ['match', ['get', 'd'],
   // convention OSM en France : novice = verte, easy = bleue, intermediate = rouge, advanced/expert = noire
@@ -809,6 +878,7 @@ const map = new maplibregl.Map({
         tiles: ['c://ortho/{z}/{x}/{y}']},
       mnt: {type: 'raster', tileSize: 256, maxzoom: 17, attribution: IGN,
         tiles: ['c://mnt/{z}/{x}/{y}']},
+      neige: {type: 'raster', tileSize: 256, minzoom: 8, maxzoom: 15, tiles: ['neige://{z}/{x}/{y}']},
       slopes: {type: 'raster', tileSize: 256, minzoom: 8, maxzoom: 15, tiles: ['pente://all/{z}/{x}/{y}']},
       dem: {type: 'raster-dem', encoding: 'terrarium', tileSize: 256, minzoom: 8, maxzoom: 16, attribution: 'Relief © IGN LiDAR HD',
         tiles: ['lidar://{z}/{x}/{y}']},
@@ -825,6 +895,7 @@ const map = new maplibregl.Map({
       {id: 'ortho', type: 'raster', source: 'ortho', minzoom: 8.2, paint: {'raster-brightness-min': .02, 'raster-fade-duration': 200}},
       {id: 'hs', type: 'hillshade', source: 'dem', minzoom: 9, paint: {'hillshade-exaggeration': .3, 'hillshade-illumination-direction': 315,
         'hillshade-shadow-color': '#14202e', 'hillshade-highlight-color': 'rgba(255,244,225,.12)', 'hillshade-accent-color': '#0b1118'}},
+      {id: 'neige', type: 'raster', source: 'neige', layout: {visibility: 'none'}, paint: {'raster-fade-duration': 300}},
       {id: 'mnt', type: 'raster', source: 'mnt', paint: {'raster-opacity': 0, 'raster-contrast': .25, 'raster-fade-duration': 200}},
       {id: 'slopes', type: 'raster', source: 'slopes', layout: {visibility: 'none'}, paint: {'raster-opacity': .8, 'raster-fade-duration': 150}},
       {id: 'piste-casing', type: 'line', source: 'osm', minzoom: 9.5, filter: ['==', ['get', 'k'], 'piste'],
@@ -903,6 +974,8 @@ function updateLabels() {
   }
 }
 map.on('zoom', updateLabels);
+// Une fois le relief fin arrivé, chaque nom se recale à la bonne hauteur
+map.on('idle', () => { for (const l of labels) if (l.on) l.m.setLngLat(l.m.getLngLat()); });
 // Deux étiquettes ne se recouvrent jamais : la plus importante gagne
 let DECT = 0;
 function declutter(e) {
@@ -943,6 +1016,7 @@ function apply() {
   const vis = v => v ? 'visible' : 'none';
   ['piste', 'piste-casing'].forEach(id => map.setLayoutProperty(id, 'visibility', vis(S.pistes)));
   ['lift', 'lift-casing'].forEach(id => map.setLayoutProperty(id, 'visibility', vis(S.lifts)));
+  map.setLayoutProperty('neige', 'visibility', vis(S.neige)); document.body.classList.toggle('neige', S.neige);
   map.setLayoutProperty('slopes', 'visibility', vis(S.slopes));
   $('slLeg').classList.toggle('on', S.slopes);
   $('slSeg').querySelectorAll('button').forEach(x => x.classList.toggle('on', x.dataset.p === S.pente));
@@ -957,7 +1031,7 @@ apply();
 $('slSeg').addEventListener('click', e => { const b = e.target.closest('[data-p]'); if (!b || b.dataset.p === S.pente) return;
   S.pente = b.dataset.p; map.getSource('slopes')?.setTiles([`pente://${S.pente}/{z}/{x}/{y}`]); apply(); });
 $('bases').addEventListener('click', e => { const b = e.target.closest('[data-b]'); if (b) { S.base = b.dataset.b; apply(); } });
-document.querySelectorAll('.row').forEach(r => r.addEventListener('click', () => { S[r.dataset.t] = !S[r.dataset.t]; apply(); }));
+document.querySelectorAll('.row').forEach(r => r.addEventListener('click', () => { S[r.dataset.t] = !S[r.dataset.t]; apply(); if (r.dataset.t === 'neige' && S.neige) flocons(); }));
 $('bLayers').addEventListener('click', () => { $('layers').classList.toggle('open'); $('bLayers').classList.toggle('on'); });
 // Un toucher sur la carte referme le panneau des couches
 map.on('mousedown', () => { $('layers').classList.remove('open'); $('bLayers').classList.remove('on'); });
