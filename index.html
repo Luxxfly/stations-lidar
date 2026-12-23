@@ -148,11 +148,11 @@ body.m-station #wave{visibility:hidden}
 #title,#tools,#views{transition:opacity .6s}
 body:not(.m-station) :is(#title,#tools,#views){opacity:0;pointer-events:none;visibility:hidden}
 body:not(.m-station) :is(#load,#stations,.maplibregl-popup){display:none!important}
-#introT{position:absolute;left:0;right:0;z-index:7;pointer-events:none;text-align:center;transition:transform 1.25s cubic-bezier(.6,0,.15,1),opacity .4s}
-#introT span{display:inline-block;font-size:clamp(34px,9.6vw,76px);font-weight:700;letter-spacing:-.02em;line-height:1;color:#fff;opacity:0;transform:translateY(10px);transition:opacity 1.1s,transform 1.4s cubic-bezier(.2,.7,.2,1)}
-#introT.on span{opacity:1;transform:none}
+#introT{position:absolute;inset:0;width:100%;height:100%;z-index:7;pointer-events:none;overflow:hidden;transition:opacity .4s}
+#introT text{font:700 100px "Funnel Display",system-ui,sans-serif;letter-spacing:-.02em;fill:#fff;text-rendering:geometricPrecision}
 #introT.off{opacity:0}
-@media(max-height:500px){#introT span{font-size:34px}}
+#sign{position:absolute;left:0;right:0;bottom:max(26px,calc(env(safe-area-inset-bottom) + 14px));z-index:7;pointer-events:none;text-align:center;font-size:12px;color:rgba(255,255,255,.72);text-shadow:0 1px 10px rgba(12,8,40,.5);transition:opacity .5s;animation:wave 1.2s .5s ease-out both}
+#sign b{display:block;font-size:14px;font-weight:600;color:#fff}#sign.off{opacity:0;animation:none}
 /* rien ne doit dépasser de l'écran : le téléphone dézoomerait toute la page */
 #mist{position:absolute;inset:0;z-index:4;pointer-events:none;opacity:0;transition:opacity .5s;background:radial-gradient(circle at 32% 38%,#fff,transparent 46%),radial-gradient(circle at 70% 62%,#f2f6fb,transparent 50%),radial-gradient(circle at 60% 22%,#e8eff8,transparent 44%),#dfe8f2}
 #mist.on{opacity:1}
@@ -164,7 +164,7 @@ body:not(.m-station) :is(#load,#stations,.maplibregl-popup){display:none!importa
 #gDots .hi .halo{opacity:.55;animation-duration:1.6s}
 @keyframes halo{50%{transform:scale(1.5);opacity:.08}}
 #gTop{position:absolute;top:max(18px,calc(env(safe-area-inset-top) + 8px));left:0;right:0;text-align:center}
-#gTop b{display:block;font-size:19px;font-weight:700;letter-spacing:-.02em}#gTop em{font-style:normal;background:linear-gradient(100deg,#ff5a50,#ff9436 55%,#ffd061);-webkit-background-clip:text;background-clip:text;color:transparent;padding-right:.06em}#gTop small{font-size:12px;color:rgba(255,255,255,.82)}
+#gTop b{display:block;font-size:27px;line-height:1.25;font-weight:700;letter-spacing:-.02em}#gTop em{font-style:normal;background:linear-gradient(100deg,#ff5a50,#ff9436 55%,#ffd061);-webkit-background-clip:text;background-clip:text;color:transparent;padding-right:.06em}#gTop small{font-size:13px;color:rgba(255,255,255,.82)}
 #gCar{position:absolute;left:50%;transform:translateX(-50%);bottom:max(30px,calc(env(safe-area-inset-bottom) + 18px));width:min(660px,100%);display:flex;align-items:flex-end;gap:4px;pointer-events:auto}
 #gRail{flex:1;display:flex;gap:26px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;padding:0 0 14px;-webkit-mask:linear-gradient(90deg,transparent,#000 16%,#000 84%,transparent);mask:linear-gradient(90deg,transparent,#000 16%,#000 84%,transparent)}
 #gRail::-webkit-scrollbar{display:none}
@@ -180,7 +180,7 @@ body:not(.m-station) :is(#load,#stations,.maplibregl-popup){display:none!importa
 .garr{display:none;border:0;background:none;color:rgba(255,236,226,.7);width:34px;height:34px;border-radius:50%;margin-bottom:25px;cursor:pointer;place-items:center;flex:none}
 .garr svg{width:18px;height:18px}.garr:hover{background:rgba(255,235,220,.12);color:#fff}.garr:disabled{opacity:.25;cursor:default}
 @media(pointer:fine) and (min-width:560px){.garr{display:grid}}
-@media(max-height:500px){.gdep h3{display:none}#gCar{bottom:4px}.gcard{padding:7px 12px}.garr{margin-bottom:18px}}
+@media(max-height:500px){#gTop b{font-size:19px}.gdep h3{display:none}#gCar{bottom:4px}.gcard{padding:7px 12px}.garr{margin-bottom:18px}}
 /* ---------- style Libre : angles droits, presque plus de cadres ---------- */
 html[data-style]{--r:4px}
 .gcard span,.gcard b{white-space:nowrap}
@@ -209,7 +209,7 @@ html[data-style=libre]{--glass:rgba(9,10,13,.7);--ink:#fff;--mute:rgba(255,255,2
 [data-style=libre] .seg button.on{background:rgba(255,255,255,.16)}[data-style=libre] #stations button.on{background:rgba(255,255,255,.12)}
 [data-style=libre] .gcard{background:none;border-color:transparent;font-size:20px;width:192px;white-space:nowrap;opacity:.5;transition:opacity .3s}[data-style=libre] .gcard.on{opacity:1}[data-style=libre] .gcard::before{background:linear-gradient(#ffb347,#ffb347) 50% 100%/18px 2px no-repeat}
 [data-style=libre] .gcard{justify-content:center;text-align:center}
-[data-style=libre] .gcard small{color:rgba(255,255,255,.82)}[data-style=libre] .gdep h3{color:rgba(255,255,255,.6)}[data-style=libre] .gdep.on h3{color:rgba(255,255,255,.92)}[data-style=libre] :is(.gdep,#gTop,#introT){text-shadow:0 1px 10px rgba(12,8,40,.45)}[data-style=libre] #gTop em{background:none;color:inherit}
+[data-style=libre] .gcard small{color:rgba(255,255,255,.82)}[data-style=libre] .gdep h3{color:rgba(255,255,255,.6)}[data-style=libre] .gdep.on h3{color:rgba(255,255,255,.92)}[data-style=libre] :is(.gdep,#gTop){text-shadow:0 1px 10px rgba(12,8,40,.45)}[data-style=libre] #gTop em{background:none;color:inherit}
 #scrim{position:absolute;inset:0;z-index:3;pointer-events:none;display:none;background:linear-gradient(rgba(6,8,12,.5),transparent 110px,transparent calc(100% - 130px),rgba(6,8,12,.55)),linear-gradient(270deg,rgba(6,8,12,.55),transparent 84px)}
 [data-style=libre] body.m-station #scrim{display:block}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
@@ -222,7 +222,8 @@ html[data-style=libre]{--glass:rgba(9,10,13,.7);--ink:#fff;--mute:rgba(255,255,2
 <div id="scrim"></div>
 <div id="mist"></div>
 <canvas id="intro" aria-hidden="true"></canvas>
-<div id="introT"><span>La vie en LiDAR</span></div>
+<svg id="introT" role="img" aria-label="La vie en LiDAR"><text>La vie en LiDAR</text></svg>
+<div id="sign"><b>Conçue par Lucas FIOL</b>© 2026 La vie en LiDAR</div>
 <div id="globe"><svg id="gDots" aria-hidden="true"></svg><div id="gTop"><b>La vie en <em>LiDAR</em></b><small>Choisis ta station</small></div><div id="gCar"><button class="garr" id="gPrev" aria-label="Station précédente"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5-7 7 7 7"/></svg></button><div id="gRail"></div><button class="garr" id="gNext" aria-label="Station suivante"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></svg></button></div></div>
 
 <div id="title" class="glass" role="button" tabindex="0" aria-haspopup="true" title="Changer de station"><h1><span id="stName">La Grave – La Meije</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></h1><p>Relief 3D LiDAR HD · IGN</p></div>
@@ -1349,21 +1350,35 @@ async function intro() {
   map.jumpTo({center: [spin(0), HOME[1]], zoom: g0.zoom});
   for (let x = 0; x < 8; x++) for (let y = 1; y < 7; y++) rasterTile('esri', 3, x, y).catch(() => {});
   let skip = false; const onSkip = () => { skip = true; }; addEventListener('pointerdown', onSkip); addEventListener('keydown', onSkip);
-  tx.style.top = Math.max(14, g0.h * .485 - g0.R * .93 - parseFloat(getComputedStyle(tx.firstElementChild).fontSize)) + 'px'; // toujours au-dessus du sommet
-  tx.classList.add('on');
-  // le titre rapetisse et monte prendre la place de celui de la planète
-  const dock = () => { if (dock.ok) return; dock.ok = true;
-    const a = tx.firstElementChild.getBoundingClientRect(), b = document.querySelector('#gTop b').getBoundingClientRect(), t = tx.getBoundingClientRect(), k = 19 / parseFloat(getComputedStyle(tx.firstElementChild).fontSize);
-    tx.style.transformOrigin = '50% 0'; tx.style.transform = `translateY(${b.top + b.height / 2 - t.top - (a.top + a.height / 2 - t.top) * k}px) scale(${k})`; };
+  // titre : très gros plan qui le parcourt de gauche à droite, recul jusqu'au-dessus du sommet, puis sa place en haut
+  // u = endroit du titre au milieu de l'écran (0 à 1), fs = taille des lettres, y = hauteur à l'écran
+  const el = tx.firstElementChild, ease = x => { x = Math.min(1, Math.max(0, x)); return x < .5 ? 8 * x ** 4 : 1 - 8 * (1 - x) ** 4; }, soft = x => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); };
+  const mix = (a, b, k) => ({u: a.u + (b.u - a.u) * k, y: a.y + (b.y - a.y) * k, fs: a.fs * (b.fs / a.fs) ** k});
+  const ttl = {t: 0, d: null}, dock = () => { ttl.d ??= ttl.t; };
+  await Promise.race([document.fonts.load('700 100px "Funnel Display"'), wait(600)]).catch(() => {});
+  const bb = el.getBBox(); let was = performance.now();
+  const title = now => {
+    if (!tx.isConnected) return; requestAnimationFrame(title);
+    ttl.t += Math.min(.05, Math.max(0, now - was) / 1000); was = now;
+    const {w, h, R} = globeSize(), t = ttl.t, B = Math.min(h * .6, w * .62), half = w / 2 / (bb.width * B / 100), M = Math.min(w * .122, h * .125);
+    const top = document.querySelector('#gTop b'), q = top.getBoundingClientRect();
+    let p = {u: .5, fs: M, y: Math.max(M * .6 + 8, h * .485 - R * .93 - M * .5)};
+    if (!CALM) p = mix({u: half * .85 + (1 - half * 1.7) * soft(t / 2.7), fs: B, y: h * .47}, p, ease((t - 1.75) / 1.7));
+    if (ttl.d !== null) p = mix(p, {u: .5, fs: parseFloat(getComputedStyle(top).fontSize), y: q.top + q.height / 2}, ease((t - ttl.d) / 1.3));
+    const k = p.fs / 100;
+    el.setAttribute('transform', `translate(${(w / 2 - (bb.x + bb.width * p.u) * k).toFixed(2)} ${(p.y - (bb.y + bb.height / 2) * k).toFixed(2)}) scale(${k.toFixed(5)})`);
+    el.style.opacity = soft(t / .45);
+  };
+  requestAnimationFrame(title);
   const finish = async quick => {
     dock();
     removeEventListener('pointerdown', onSkip); removeEventListener('keydown', onSkip);
-    $('map').style.opacity = 1; setTimeout(() => tx.classList.add('off'), quick ? 900 : 300); cv.style.transition = 'opacity .5s'; cv.style.opacity = 0;
+    $('map').style.opacity = 1; $('sign').classList.add('off'); setTimeout(() => tx.classList.add('off'), quick ? 1350 : 300); cv.style.transition = 'opacity .5s'; cv.style.opacity = 0;
     if (quick) map.jumpTo({center: [spin(END), HOME[1]], zoom: globeSize().zoom});
-    INTRO = false; showGlobe(); await wait(quick ? 1300 : 700); tx.remove(); cv.remove();
+    INTRO = false; showGlobe(); await wait(quick ? 1800 : 750); tx.remove(); cv.remove(); $('sign').remove();
   };
   const gl = CALM ? null : cv.getContext('webgl', {antialias: true, alpha: true, premultipliedAlpha: true});
-  if (!gl) { await wait(CALM ? 1400 : 2200); return finish(true); }
+  if (!gl) { while (!skip && ttl.t < (CALM ? 1.6 : 4.2)) await wait(40); return finish(true); }
   const slow = (p, ms) => Promise.race([p, wait(ms)]).catch(() => null);
   const [dem, earth] = await Promise.all([slow(introData(), 1300), slow(earthImage(), 1500)]);
   let {h, NX, NY} = dem || fakePeak(); const n = NX * NY;
@@ -1425,6 +1440,7 @@ async function intro() {
   const U = {}; for (const u of ['uV', 'uScan', 'uM', 'uYaw', 'uS', 'uR', 'uD', 'uLng', 'uLat', 'uFade', 'uHas']) U[u] = gl.getUniformLocation(P, u);
   gl.enable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.uniform1f(U.uHas, earth ? 1 : 0);
   const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+  while (!skip && ttl.t < 1.9) await wait(30); // la montagne se lève quand le titre recule
   let T = 0, last = performance.now();
   await new Promise(end => {
     const frame = now => {
@@ -1434,7 +1450,7 @@ async function intro() {
       const g = globeSize(), dpr = Math.min(devicePixelRatio, 2);
       if (cv.width !== Math.round(g.w * dpr) || cv.height !== Math.round(g.h * dpr)) { cv.width = Math.round(g.w * dpr); cv.height = Math.round(g.h * dpr); gl.viewport(0, 0, cv.width, cv.height); }
       const lng = spin(T);
-      if (T > 2.5) dock();
+      if (T > 2.7) dock();
       if (T > 3) { map.jumpTo({center: [lng, HOME[1]], zoom: g.zoom}); $('map').style.opacity = ss(4.3, 4.8, T); }
       const fade = 1 - ss(4.6, 5.3, T);
       gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
