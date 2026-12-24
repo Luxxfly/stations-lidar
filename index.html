@@ -273,7 +273,7 @@ body.neige #tools svg{filter:drop-shadow(0 0 3px rgba(8,16,32,.75))}
       <div class="row" data-t="neige">Neige<div class="tog"></div></div>
       <div class="row" data-t="slopes">Pentes<div class="tog"></div></div>
       <div id="slLeg"><div class="seg" id="slSeg"><button data-p="all">Toutes</button><button data-p="avy">Avalanche</button></div><div id="slBar"></div><div id="slTk"></div></div>
-      <div class="legend"><span><i style="background:#34c759"></i>Verte</span><span><i style="background:#0a84ff"></i>Bleue</span><span><i style="background:#ff3b30"></i>Rouge</span><span><i style="background:#1c1c1e"></i>Noire</span><span><i style="background:#ff9f0a"></i>Freeride</span></div>
+      <div class="legend"><span><i style="background:#8dffc0;box-shadow:0 0 7px 1px #16f07a"></i>Verte</span><span><i style="background:#9accff;box-shadow:0 0 7px 1px #1c8dff"></i>Bleue</span><span><i style="background:#ff98a4;box-shadow:0 0 7px 1px #ff2a45"></i>Rouge</span><span><i style="background:#0a0a12;box-shadow:0 0 7px 1px #cfc6ff"></i>Noire</span><span><i style="background:#ffd59a;box-shadow:0 0 7px 1px #ff9a1f"></i>Freeride</span></div>
     </div>
     <h2 style="margin-top:14px">Hors connexion</h2>
     <div id="off">
@@ -851,10 +851,10 @@ function goView(v, duration, ease) {
 }
 const S = {base: 'mix', pistes: true, lifts: true, labels: true, slopes: false, neige: false, t3d: true, pente: 'all'};
 
-const pisteColor = ['match', ['get', 'd'],
-  // convention OSM en France : novice = verte, easy = bleue, intermediate = rouge, advanced/expert = noire
-  'novice', '#34c759', 'easy', '#0a84ff', 'intermediate', '#ff3b30', ['advanced', 'expert'], '#1c1c1e',
-  ['freeride', 'extreme'], '#ff9f0a', '#ff9f0a'];
+// verte, bleue, rouge, noire, puis le reste (freeride)
+const parPiste = (v, b, r, n, f) => ['match', ['get', 'd'], 'novice', v, 'easy', b, 'intermediate', r, ['advanced', 'expert'], n, f];
+const NEON = {halo: parPiste('#16f07a', '#1c8dff', '#ff2a45', '#e9e4ff', '#ff9a1f'), haloNeige: parPiste('#00d468', '#0a7dff', '#ff1f3d', '#241a4d', '#ff8a00'),
+  tube: parPiste('#1fe07c', '#2f95ff', '#ff3b52', '#0a0a12', '#ffa22e'), coeur: parPiste('#dcffe9', '#dcefff', '#ffe1e4', '#0a0a12', '#fff0d6')};
 
 // ciel bleu franc, brume légère : une brume blanche délavait toute la carte
 const SKYREST = {'sky-horizon-blend': .7, 'horizon-fog-blend': .6, 'fog-ground-blend': .92, 'atmosphere-blend': .8}, SKY0 = {'sky-color': '#3f78c4', 'horizon-color': '#b9d3ee', 'fog-color': '#c9dbee'};
@@ -898,18 +898,15 @@ const map = new maplibregl.Map({
       {id: 'neige', type: 'raster', source: 'neige', layout: {visibility: 'none'}, paint: {'raster-fade-duration': 300}},
       {id: 'mnt', type: 'raster', source: 'mnt', paint: {'raster-opacity': 0, 'raster-contrast': .25, 'raster-fade-duration': 200}},
       {id: 'slopes', type: 'raster', source: 'slopes', layout: {visibility: 'none'}, paint: {'raster-opacity': .8, 'raster-fade-duration': 150}},
-      {id: 'piste-casing', type: 'line', source: 'osm', minzoom: 9.5, filter: ['==', ['get', 'k'], 'piste'],
-        layout: {'line-join': 'round', 'line-cap': 'round'},
-        paint: {'line-color': 'rgba(255,255,255,.85)', 'line-width': ['interpolate', ['linear'], ['zoom'], 12, 2.5, 16, 6]}},
-      {id: 'piste', type: 'line', source: 'osm', minzoom: 9.5, filter: ['==', ['get', 'k'], 'piste'],
-        layout: {'line-join': 'round', 'line-cap': 'round'},
-        paint: {'line-color': pisteColor, 'line-width': ['interpolate', ['linear'], ['zoom'], 12, 1.3, 16, 3.5],
-          'line-dasharray': ['case', ['in', ['get', 'd'], ['literal', ['freeride', 'extreme', '']]], ['literal', [2, 1.5]], ['literal', [1, 0]]]}},
-      {id: 'lift-casing', type: 'line', source: 'osm', minzoom: 9.5, filter: ['==', ['get', 'k'], 'lift'],
-        paint: {'line-color': 'rgba(255,255,255,.95)', 'line-width': ['interpolate', ['linear'], ['zoom'], 12, 3, 16, 6]}},
-      {id: 'lift', type: 'line', source: 'osm', minzoom: 9.5, filter: ['==', ['get', 'k'], 'lift'],
-        paint: {'line-color': ['match', ['get', 'a'], ['cable_car', 'gondola'], '#ff3b30', '#1c1c1e'],
-          'line-width': ['interpolate', ['linear'], ['zoom'], 12, 1.5, 16, 3]}}
+      // Pistes néon : halo large et diffus, lueur serrée, tube de couleur, puis filament clair au centre
+      ...[['piste-halo', NEON.halo, [10, 5, 12, 12, 14, 20, 16, 34], [10, 4, 12, 9, 14, 15, 16, 25], .5], ['piste-lueur', NEON.halo, [10, 2.6, 12, 5.5, 14, 9, 16, 15], [10, 1.4, 12, 3, 14, 5, 16, 8], .85],
+        ['piste', NEON.tube, [10, 1.3, 12, 2.6, 14, 3.8, 16, 6], [10, .3, 12, .5, 14, .8, 16, 1.2], 1], ['piste-coeur', NEON.coeur, [10, .4, 12, .9, 14, 1.4, 16, 2.2], [10, .2, 12, .4, 14, .5, 16, .8], .95]]
+        .map(([id, c, w, f, o]) => ({id, type: 'line', source: 'osm', minzoom: 9.5, filter: ['==', ['get', 'k'], 'piste'], layout: {'line-join': 'round', 'line-cap': 'round'},
+          paint: {'line-color': c, 'line-width': ['interpolate', ['linear'], ['zoom'], ...w], 'line-blur': ['interpolate', ['linear'], ['zoom'], ...f], 'line-opacity': o < .9 ? parPiste(o, o, o, Math.min(1, o * 1.6), o) : o}})),
+      // Remontées : un câble fin et clair, avec ses cabines en petits points, pour ne pas les confondre avec les pistes
+      ...[['lift-casing', 'rgba(8,12,20,.55)', [10, 1.4, 12, 2.6, 16, 5], [10, .6, 16, 2]], ['lift', '#fff', [10, .5, 12, 1, 16, 1.8], [10, 0, 16, 0]], ['lift-cabines', '#fff', [10, 1.2, 12, 2.6, 16, 6], [10, 0, 16, 0]]]
+        .map(([id, c, w, f]) => ({id, type: 'line', source: 'osm', minzoom: id === 'lift-cabines' ? 11.5 : 9.5, filter: ['==', ['get', 'k'], 'lift'], layout: {'line-cap': 'round'},
+          paint: {'line-color': c, 'line-width': ['interpolate', ['linear'], ['zoom'], ...w], 'line-blur': ['interpolate', ['linear'], ['zoom'], ...f], ...(id === 'lift-cabines' ? {'line-dasharray': [0, 5]} : {})}}))
     ]
   }
 });
@@ -1014,8 +1011,12 @@ function apply() {
   if (!map.getLayer('piste')) return;
   applyBase();
   const vis = v => v ? 'visible' : 'none';
-  ['piste', 'piste-casing'].forEach(id => map.setLayoutProperty(id, 'visibility', vis(S.pistes)));
-  ['lift', 'lift-casing'].forEach(id => map.setLayoutProperty(id, 'visibility', vis(S.lifts)));
+  ['piste-halo', 'piste-lueur', 'piste', 'piste-coeur'].forEach(id => map.setLayoutProperty(id, 'visibility', vis(S.pistes)));
+  const clair = S.neige || S.base === 'lidar'; // sur fond blanc, le halo des noires devient sombre
+  ['piste-halo', 'piste-lueur'].forEach(id => map.setPaintProperty(id, 'line-color', clair ? NEON.haloNeige : NEON.halo));
+  ['lift', 'lift-casing', 'lift-cabines'].forEach(id => map.setLayoutProperty(id, 'visibility', vis(S.lifts)));
+  ['lift', 'lift-cabines'].forEach(id => map.setPaintProperty(id, 'line-color', clair ? '#1b2536' : '#fff'));
+  map.setPaintProperty('lift-casing', 'line-color', clair ? 'rgba(255,255,255,.8)' : 'rgba(8,12,20,.55)');
   map.setLayoutProperty('neige', 'visibility', vis(S.neige)); document.body.classList.toggle('neige', S.neige);
   map.setLayoutProperty('slopes', 'visibility', vis(S.slopes));
   $('slLeg').classList.toggle('on', S.slopes);
