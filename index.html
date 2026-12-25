@@ -570,6 +570,7 @@ function hdWork(msg) {
 }
 const HDJ = new Map(), HDR = new Map();
 async function hdLoad(z, x, y, job) {
+  await null; // laisse hdTile compter la demande : sans cela, file d'attente vide = tuile annulée aussitôt, donc relief grossier par endroits
   const W = DEMW, m = 16, os = z < 15 ? 2 : 1, n = 2 ** z, lat = t => Math.atan(Math.sinh(Math.PI * (1 - 2 * t / n))) * 180 / Math.PI;
   const step = 360 / n / W / os, C = (W + 2 * m) * os, k1 = Math.ceil(lat(y - m / W) / step) + 2, k0 = Math.floor(lat(y + 1 + m / W) / step) - 2, H = k1 - k0, lon = x / n * 360 - 180 - m * os * step;
   const lire = async L => { for (let k = 0; k < 3; k++) {
@@ -602,7 +603,7 @@ maplibregl.addProtocol('hd', async (params, ctl) => {
   if (q === 'p') return {data: (await rasterTile('ortho', z, x, y, ctl.signal)).slice(0)}; // colorée par la carte graphique (signal .05)
   if (q === 'd' && z < HDZ) return {data: (await demTile(z, x, y, ctl.signal)).slice(0)};
   try { return {data: (await hdTile(q, z, x, y, ctl.signal)).slice(0)}; }
-  catch (e) { if (e.name === 'AbortError' || q === 'g') throw e; return {data: (await demTile(z, x, y, ctl.signal)).slice(0)}; }
+  catch (e) { if (ctl.signal.aborted || q === 'g') throw e; return {data: (await demTile(z, x, y, ctl.signal)).slice(0)}; }
 });
 
 // Images (photo aérienne, ombrage, pentes, satellite) : même cache local que le relief
