@@ -83,7 +83,7 @@ button{font:inherit;color:inherit}
 .row{display:flex;align-items:center;justify-content:space-between;padding:7px 0;cursor:pointer;font-size:14px;font-weight:500;user-select:none}
 .tog{width:40px;height:24px;border-radius:12px;background:rgba(255,226,208,.2);position:relative;flex:none;transition:.2s}
 .tog::after{content:"";position:absolute;top:2px;left:2px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:.2s}
-#slLeg{display:none;padding:2px 0 8px}#slLeg.on{display:block}#slSeg{grid-template-columns:repeat(2,minmax(0,1fr))}
+#slLeg,#ngLeg{display:none;padding:2px 0 8px}#slLeg.on,#ngLeg.on{display:block}#slSeg{grid-template-columns:repeat(2,minmax(0,1fr))}
 #slBar{height:8px;border-radius:4px;margin:10px 0 4px}#slTk{display:flex;justify-content:space-between;font-size:11px;color:var(--mute);font-variant-numeric:tabular-nums}
 .row.on .tog{background:var(--fire)}.row.on .tog::after{left:18px}
 .legend{display:flex;gap:10px;flex-wrap:wrap;font-size:12px;color:var(--mute);margin-top:4px}
@@ -272,6 +272,7 @@ body.neige #tools svg{filter:drop-shadow(0 0 3px rgba(8,16,32,.75))}
       <div class="row" data-t="lifts">Remontées mécaniques<div class="tog"></div></div>
       <div class="row" data-t="labels">Noms et altitudes<div class="tog"></div></div>
       <div class="row" data-t="neige">Neige<div class="tog"></div></div>
+      <div id="ngLeg"><div class="seg" id="ngSeg"></div><p class="note" id="ngTx"></p></div>
       <div class="row" data-t="hd" id="rHd">Haute définition<div class="tog"></div></div>
       <div class="row" data-t="slopes">Pentes<div class="tog"></div></div>
       <div id="slLeg"><div class="seg" id="slSeg"><button data-p="all">Toutes</button><button data-p="avy">Avalanche</button></div><div id="slBar"></div><div id="slTk"></div></div>
@@ -822,10 +823,104 @@ async function neigeTile(z, x, y) {
   }
   return createImageBitmap(out);
 }
+/* ---------- neige réelle : photos Sentinel-2 des hivers passés (10 m), affinées de près par le relief LiDAR ---------- */
+// HIVERS[station][année] = {d: date, b: emprise de l'image nette, l: emprise de l'image des montagnes autour (mercator), s: [azimut, hauteur du soleil]}
+const HIVERS = {"grave":{"2026":{"d":"20260304","b":[683526,5616410,711084,5637820],"l":[653102,5585985,741509,5668244],"s":[159,37]},"2025":{"d":"20250319","b":[683526,5616410,711084,5637820],"l":[653102,5585985,741509,5668244],"s":[158,43]},"2024":{"d":"20240223","b":[683526,5616410,711084,5637820],"l":[653102,5585985,741509,5668244],"s":[159,33]},"2023":{"d":"20230315","b":[683526,5616410,711084,5637820],"l":[653102,5585985,741509,5668244],"s":[158,41]},"2022":{"d":"20220223","b":[683526,5616410,711084,5637820],"l":[653102,5585985,741509,5668244],"s":[159,33]}},"plagne":{"2026":{"d":"20260304","b":[734481,5689871,763323,5715593],"l":[703799,5659189,794005,5746275],"s":[159,36]},"2025":{"d":"20250202","b":[734481,5689871,763323,5715593],"l":[703799,5659189,794005,5746275],"s":[161,26]},"2024":{"d":"20240314","b":[734481,5689871,763323,5715593],"l":[703799,5659189,794005,5746275],"s":[158,40]},"2023":{"d":"20230203","b":[734481,5689871,763323,5715593],"l":[703799,5659189,794005,5746275],"s":[161,26]},"2022":{"d":"20220223","b":[734481,5689871,763323,5715593],"l":[703799,5659189,794005,5746275],"s":[159,33]}},"clusaz":{"2026":{"d":"20260304","b":[705513,5750355,733848,5777534],"l":[674620,5719462,764741,5808427],"s":[159,36]},"2025":{"d":"20250319","b":[705513,5750355,733848,5777534],"l":[674620,5719462,764741,5808427],"s":[158,42]},"2024":{"d":"20240213","b":[705513,5750355,733848,5777534],"l":[674620,5719462,764741,5808427],"s":[160,29]},"2023":{"d":"20230203","b":[705513,5750355,733848,5777534],"l":[674620,5719462,764741,5808427],"s":[161,26]},"2022":{"d":"20220228","b":[705513,5750355,733848,5777534],"l":[674620,5719462,764741,5808427],"s":[159,34]}},"ceillac":{"2026":{"d":"20260316","b":[746780,5553691,766052,5576363],"l":[716564,5523475,796268,5606580],"s":[158,42]},"2025":{"d":"20250319","b":[746780,5553691,766052,5576363],"l":[716564,5523475,796268,5606580],"s":[158,43]},"2024":{"d":"20240314","b":[746780,5553691,766052,5576363],"l":[716564,5523475,796268,5606580],"s":[158,41]},"2023":{"d":"20230315","b":[746780,5553691,766052,5576363],"l":[716564,5523475,796268,5606580],"s":[158,41]},"2022":{"d":"20220218","b":[746780,5553691,766052,5576363],"l":[716564,5523475,796268,5606580],"s":[160,32]}},"praz":{"2026":{"d":"20260202","b":[722194,5793583,741434,5816066],"l":[691158,5762547,772471,5847102],"s":[161,25]},"2025":{"d":"20250319","b":[722194,5793583,741434,5816066],"l":[691158,5762547,772471,5847102],"s":[159,41]},"2024":{"d":"20240213","b":[722194,5793583,741434,5816066],"l":[691158,5762547,772471,5847102],"s":[160,28]},"2023":{"d":"20230203","b":[722194,5793583,741434,5816066],"l":[691158,5762547,772471,5847102],"s":[161,25]},"2022":{"d":"20220208","b":[722194,5793583,741434,5816066],"l":[691158,5762547,772471,5847102],"s":[161,27]}},"flaine":{"2026":{"d":"20260304","b":[735562,5770342,756676,5792767],"l":[704607,5739387,787630,5823721],"s":[159,36]},"2025":{"d":"20250319","b":[735562,5770342,756676,5792767],"l":[704607,5739387,787630,5823721],"s":[158,42]},"2024":{"d":"20240314","b":[735562,5770342,756676,5792767],"l":[704607,5739387,787630,5823721],"s":[158,40]},"2023":{"d":"20230218","b":[735562,5770342,756676,5792767],"l":[704607,5739387,787630,5823721],"s":[160,31]},"2022":{"d":"20220228","b":[735562,5770342,756676,5792767],"l":[704607,5739387,787630,5823721],"s":[159,34]}},"chamonix":{"2026":{"d":"20260304","b":[746142,5748755,783388,5792762],"l":[715225,5717838,814305,5823679],"s":[159,36]},"2025":{"d":"20250319","b":[746142,5748755,783388,5792762],"l":[715225,5717838,814305,5823679],"s":[158,42]},"2024":{"d":"20240314","b":[746142,5748755,783388,5792762],"l":[715225,5717838,814305,5823679],"s":[158,40]},"2023":{"d":"20230305","b":[746142,5748755,783388,5792762],"l":[715225,5717838,814305,5823679],"s":[159,36]},"2022":{"d":"20220310","b":[746142,5748755,783388,5792762],"l":[715225,5717838,814305,5823679],"s":[159,38]}},"laux":{"2026":{"d":"20260319","b":[659357,5648722,683713,5672426],"l":[628819,5618184,714251,5702963],"s":[162,43]},"2025":{"d":"20250304","b":[659357,5648722,683713,5672426],"l":[628819,5618184,714251,5702963],"s":[159,36]},"2024":{"d":"20240314","b":[659357,5648722,683713,5672426],"l":[628819,5618184,714251,5702963],"s":[158,40]},"2023":{"d":"20230203","b":[659357,5648722,683713,5672426],"l":[628819,5618184,714251,5702963],"s":[161,26]},"2022":{"d":"20220223","b":[659357,5648722,683713,5672426],"l":[628819,5618184,714251,5702963],"s":[159,33]}}}, NGURL = location.hostname === 'luxxfly.github.io' ? 'neige/' : 'https://luxxfly.github.io/stations-lidar/neige/';
+const NGIMG = new Map(), NGMAX = 2;
+const ngOctets = async nom => { const key = 'neige1/' + nom, hit = await idbGet(key); if (hit) return hit;
+  const r = await fetch(NGURL + nom + '.webp'); if (!r.ok) throw new Error('image de neige'); const b = await r.arrayBuffer(); idbPut(key, b); return b; };
+// Image décodée et ses réductions successives : de loin, chaque point est une vraie moyenne
+async function ngImage(nom) {
+  const bm = await createImageBitmap(new Blob([await ngOctets(nom)], {type: 'image/webp'})), niv = [];
+  for (let w = bm.width, h = bm.height, src = bm; Math.min(w, h) > 24 && niv.length < 6; w = Math.round(w / 2), h = Math.round(h / 2)) {
+    const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d', {willReadFrequently: true}); g.imageSmoothingQuality = 'high'; g.drawImage(src, 0, 0, w, h);
+    niv.push({w, h, p: g.getImageData(0, 0, w, h).data}); src = c;
+  }
+  return niv;
+}
+function ngHiver(st, an) {
+  const k = st + '-' + an; let p = NGIMG.get(k); if (p) { NGIMG.delete(k); NGIMG.set(k, p); return p; }
+  p = Promise.all([ngImage(k), ngImage(k + '-loin')]); p.catch(() => NGIMG.delete(k)); NGIMG.set(k, p);
+  if (NGIMG.size > NGMAX) NGIMG.delete(NGIMG.keys().next().value);
+  return p;
+}
+const MERC = 20037508.34;
+// Lit l'image à l'endroit de la tuile (cubique) ; le 4e canal vaut 0 hors de l'image et monte en douceur sur « bord » mètres
+function ngLire(niv, [x0, y0, x1, y1], z, x, y, W, bord) {
+  const T = 2 * MERC / 2 ** z, tx = x * T - MERC, ty = MERC - y * T, px = T / W;
+  if (tx >= x1 || tx + T <= x0 || ty <= y0 || ty - T >= y1) return null;
+  let k = 0; while (k < niv.length - 1 && px / ((x1 - x0) / niv[k].w) > 1.5) k++;
+  const {w, h, p} = niv[k], out = new Float32Array(W * W * 4), axe = (deb, pas, n) => {
+    const o = new Int32Array(W * 4), c = new Float32Array(W * 4);
+    for (let i = 0; i < W; i++) { const u = deb + (i + .5) * pas - .5, f = Math.floor(u), t = u - f, t2 = t * t, t3 = t2 * t;
+      c.set([(-t3 + 2 * t2 - t) / 2, (3 * t3 - 5 * t2 + 2) / 2, (-3 * t3 + 4 * t2 + t) / 2, (t3 - t2) / 2], i * 4);
+      for (let q = 0; q < 4; q++) o[i * 4 + q] = Math.min(n - 1, Math.max(0, f - 1 + q)); }
+    return [o, c]; };
+  const [ox, cx] = axe((tx - x0) / (x1 - x0) * w, px / (x1 - x0) * w, w), [oy, cy] = axe((y1 - ty) / (y1 - y0) * h, px / (y1 - y0) * h, h), lig = new Map();
+  const ligne = r => { let l = lig.get(r); if (l) return l; l = new Float32Array(W * 3);
+    for (let i = 0; i < W; i++) for (let c = 0; c < 3; c++) { let v = 0; for (let q = 0; q < 4; q++) v += p[(r * w + ox[i * 4 + q]) * 4 + c] * cx[i * 4 + q]; l[i * 3 + c] = v; }
+    lig.set(r, l); return l; };
+  for (let j = 0; j < W; j++) {
+    const L = [0, 1, 2, 3].map(q => ligne(oy[j * 4 + q])), my = ty - (j + .5) * px, ey = Math.min(my - y0, y1 - my);
+    for (let i = 0; i < W; i++) { const mx = tx + (i + .5) * px, o = (j * W + i) * 4, a = i * 3;
+      for (let c = 0; c < 3; c++) out[o + c] = L[0][a + c] * cy[j * 4] + L[1][a + c] * cy[j * 4 + 1] + L[2][a + c] * cy[j * 4 + 2] + L[3][a + c] * cy[j * 4 + 3];
+      out[o + 3] = doux(0, bord, Math.min(ey, mx - x0, x1 - mx)); }
+  }
+  return out;
+}
+// Finesse sous les 10 m du satellite : bosses du relief LiDAR éclairées par le soleil de la photo, arbres et rochers de la photo IGN
+async function ngDetail(z, x, y, sol) {
+  const [f, g, cl] = await Promise.all([relief(z, x, y, 2.5, 1), relief(z, x, y, 11, 1), (photoBord(z, x, y) ? rasterTile('esri', z, x, y).then(image) : photo(z, x, y)).catch(() => null)]);
+  const W = f.W, d = new Float32Array(W * W * 2), az = sol[0] * Math.PI / 180, h = Math.max(30, sol[1]) * Math.PI / 180, e = Math.sin(az) * Math.cos(h), s = Math.cos(az) * Math.cos(h), u = Math.sin(h);
+  const lum = ({a, S, pad, res}, i, j) => { const o = (j + pad) * S + i + pad, dx = (a[o + 1] - a[o - 1]) / (2 * res), dy = (a[o + S] - a[o - S]) / (2 * res); return Math.max(0, (dy * s - dx * e + u) / Math.sqrt(1 + dx * dx + dy * dy)); };
+  let ph = null, mou = null;
+  if (cl) { const R = Math.max(2, Math.round(W / 512 * 8 * (z > 14 ? 1 : .5))), c = document.createElement('canvas'), c2 = document.createElement('canvas'); c.width = c.height = W; c2.width = c2.height = Math.round(W / R);
+    const q = c.getContext('2d', {willReadFrequently: true}), q2 = c2.getContext('2d'); q.imageSmoothingQuality = q2.imageSmoothingQuality = 'high'; q.drawImage(cl, 0, 0, W, W); ph = q.getImageData(0, 0, W, W).data;
+    q2.drawImage(c, 0, 0, c2.width, c2.width); q.drawImage(c2, 0, 0, W, W); mou = q.getImageData(0, 0, W, W).data; }
+  for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) { const o = j * W + i, t = o * 4;
+    d[o * 2] = Math.min(.22, Math.max(-.3, lum(f, i, j) - lum(g, i, j)));
+    d[o * 2 + 1] = ph ? Math.min(.45, Math.max(-.4, (.3 * ph[t] + .59 * ph[t + 1] + .11 * ph[t + 2] + 14) / (.3 * mou[t] + .59 * mou[t + 1] + .11 * mou[t + 2] + 14) - 1)) : 0; }
+  return d;
+}
+async function hiverTile(st, an, z, x, y) {
+  const H = HIVERS[st][an], [pres, loin] = await ngHiver(st, an), W = DEMW;
+  const A = ngLire(pres, H.b, z, x, y, W, 900), B = ngLire(loin, H.l, z, x, y, W, 9000);
+  if (!B) return neigeTile(z, x, y);
+  let plein = true; for (let i = 3; i < B.length; i += 4) if (B[i] < .999) { plein = false; break; }
+  const [D, sim] = await Promise.all([A && z > 12 ? ngDetail(z, x, y, H.s).catch(() => null) : null, plein ? null : neigeTile(z, x, y).catch(() => null)]);
+  const out = new ImageData(W, W), p = out.data; let q = null;
+  if (sim) { const c = document.createElement('canvas'); c.width = c.height = W; const g = c.getContext('2d', {willReadFrequently: true}); g.drawImage(sim, 0, 0, W, W); q = g.getImageData(0, 0, W, W).data; }
+  for (let i = 0; i < W * W; i++) { const o = i * 4, a = A ? A[o + 3] : 0, w = B[o + 3];
+    let r = A ? A[o] * a + B[o] * (1 - a) : B[o], v = A ? A[o + 1] * a + B[o + 1] * (1 - a) : B[o + 1], b = A ? A[o + 2] * a + B[o + 2] * (1 - a) : B[o + 2];
+    if (D) { const l = .3 * r + .59 * v + .11 * b, n = doux(95, 185, l), k = 1 + a * (D[i * 2] * (.35 + .5 * n) + D[i * 2 + 1] * (1 - n) * .85); r *= k; v *= k; b *= k; }
+    if (w > .999 || !q) { p[o] = r; p[o + 1] = v; p[o + 2] = b; p[o + 3] = w * 255; continue; }
+    const s = q[o + 3] / 255 * (1 - w), t = w + s; if (t < .004) continue; // vers l'horizon, la neige simulée prend le relais
+    p[o] = (r * w + q[o] * s) / t; p[o + 1] = (v * w + q[o + 1] * s) / t; p[o + 2] = (b * w + q[o + 2] * s) / t; p[o + 3] = t * 255; }
+  return createImageBitmap(out);
+}
+// Toujours l'hiver choisi en dernier : une tuile demandée avant un changement d'hiver est recalculée, jamais affichée telle quelle
+let NGM = 'sim';
 maplibregl.addProtocol('neige', async params => {
-  const [z, x, y] = params.url.slice(8).split('/');
-  return {data: await neigeTile(+z, +x, +y)};
+  const [, z, x, y] = params.url.slice(8).split('/').map(Number);
+  for (;;) {
+    const m = NGM, [st, an] = m.split('-'); let data = null;
+    if (an) try { data = await hiverTile(st, an, z, x, y); } catch (e) { if (m === NGM) ngEchec(m); }
+    if (!data && m === NGM) data = await neigeTile(z, x, y);
+    if (m === NGM) return {data};
+  }
 });
+const ngDate = d => new Date(Date.UTC(+d.slice(0, 4), d.slice(4, 6) - 1, +d.slice(6))).toLocaleDateString('fr-FR', {timeZone: 'UTC', day: 'numeric', month: 'long', year: 'numeric'}).replace(/^1 /, '1er ');
+let NGKO = '';
+function ngEchec(mode) { if (NGKO !== mode) { NGKO = mode; neigeSrc.m = ''; ngTexte(); } } // l'image sera redemandée au prochain réglage
+function ngTexte() { const H = HIVERS[SID]?.[S.hiver];
+  $('ngTx').textContent = !H ? 'Neige simulée d\'après le relief' : NGKO === SID + '-' + S.hiver ? 'Image indisponible sans réseau, neige simulée' : `Photo satellite du ${ngDate(H.d)}`; }
+// Images de l'hiver choisi, pour la station ouverte
+function neigeSrc() {
+  const m = HIVERS[SID]?.[S.hiver] ? SID + '-' + S.hiver : 'sim';
+  $('ngLeg').classList.toggle('on', S.neige); $('ngSeg').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.h === S.hiver));
+  if (neigeSrc.m !== m && map.getSource('neige')) { neigeSrc.m = NGM = m; NGKO = ''; map.getSource('neige').setTiles([`neige://${m}/{z}/{x}/{y}`]); }
+  ngTexte();
+}
 // Quelques secondes de flocons quand on allume la neige, puis plus rien : la carte reste fluide
 function flocons() {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches || $('flocons')) return;
@@ -1000,7 +1095,7 @@ function goView(v, duration, ease) {
   };
   if (Math.abs(e0 - ST().elev) > 1) requestAnimationFrame(f);
 }
-const S = {base: 'mix', pistes: true, lifts: true, labels: true, slopes: false, neige: false, t3d: true, hd: !MOBILE, pente: 'all'};
+const S = {base: 'mix', pistes: true, lifts: true, labels: true, slopes: false, neige: false, hiver: Object.keys(HIVERS.grave).sort().pop(), t3d: true, hd: !MOBILE, pente: 'all'};
 
 // verte, bleue, rouge, noire, puis le reste (freeride)
 const parPiste = (v, b, r, n, f) => ['match', ['get', 'd'], 'novice', v, 'easy', b, 'intermediate', r, ['advanced', 'expert'], n, f];
@@ -1029,7 +1124,7 @@ const map = new maplibregl.Map({
         tiles: ['c://ortho/{z}/{x}/{y}']},
       mnt: {type: 'raster', tileSize: 256, maxzoom: 17, attribution: IGN,
         tiles: ['c://mnt/{z}/{x}/{y}']},
-      neige: {type: 'raster', tileSize: 256, minzoom: 8, maxzoom: 15, tiles: ['neige://{z}/{x}/{y}']},
+      neige: {type: 'raster', tileSize: 256, minzoom: 8, maxzoom: 15, attribution: 'Neige : données Copernicus Sentinel modifiées', tiles: ['neige://sim/{z}/{x}/{y}']},
       slopes: {type: 'raster', tileSize: 256, minzoom: 8, maxzoom: 16, tiles: ['pente://all/{z}/{x}/{y}']},
       dem: {type: 'raster-dem', encoding: 'terrarium', tileSize: 256, minzoom: 8, maxzoom: 16, attribution: 'Relief © IGN LiDAR HD',
         tiles: ['lidar://{z}/{x}/{y}']},
@@ -1154,9 +1249,9 @@ function hdApply() {
   const on = HD(), st = MODE === 'station', v = on && st && S.base !== 'lidar' ? 'visible' : 'none';
   $('rHd').style.display = ST().hd ? '' : 'none';
   map.setLayoutProperty('orthohd', 'visibility', v); map.setLayoutProperty('grain', 'visibility', v);
-  map.setPaintProperty('grain', 'raster-opacity', S.slopes ? .55 : S.neige ? .7 : 1); window.__force = S.slopes ? -.75 : S.neige ? .5 : 1; // relief éclairé plus doucement sur la neige ; négatif : il éclaire aussi les couleurs de pente (build.py)
+  map.setPaintProperty('grain', 'raster-opacity', S.slopes ? .55 : S.neige ? .7 : 1); window.__force = S.slopes ? -.75 : S.neige ? (S.hiver === 'sim' ? .5 : .35) : 1; // relief éclairé plus doucement sur la neige ; négatif : il éclaire aussi les couleurs de pente (build.py)
   if (v === 'visible') map.setLayoutProperty('hs', 'visibility', 'none'); // en haute définition, le grain le remplace
-  penteSrc(); finesse();
+  penteSrc(); neigeSrc(); finesse();
   const t = map.getTerrain(); if (!st || !t || t.source === demSrc()) return;
   const e = map.transform.elevation; map.setCenterClampedToGround(false); map.setTerrain({source: demSrc(), exaggeration: EXAG}); map.transform.setElevation(e); followGround();
 }
@@ -1207,6 +1302,8 @@ apply();
 
 $('slSeg').addEventListener('click', e => { const b = e.target.closest('[data-p]'); if (!b || b.dataset.p === S.pente) return;
   S.pente = b.dataset.p; apply(); });
+$('ngSeg').innerHTML = Object.keys(HIVERS.grave).sort().reverse().map(a => `<button data-h="${a}" aria-label="Hiver ${a}">${a}</button>`).join('') + '<button data-h="sim">Simulée</button>';
+$('ngSeg').addEventListener('click', e => { const b = e.target.closest('[data-h]'); if (b && b.dataset.h !== S.hiver) { S.hiver = b.dataset.h; apply(); } });
 $('bases').addEventListener('click', e => { const b = e.target.closest('[data-b]'); if (b) { S.base = b.dataset.b; apply(); } });
 document.querySelectorAll('.row').forEach(r => r.addEventListener('click', () => { S[r.dataset.t] = !S[r.dataset.t]; apply(); if (r.dataset.t === 'neige' && S.neige) flocons(); }));
 $('bLayers').addEventListener('click', () => { $('layers').classList.toggle('open'); $('bLayers').classList.toggle('on'); });
@@ -1344,6 +1441,7 @@ function download(fromStart) {
       await offNote(); note.className = 'note'; note.textContent = `${nf(fail)} tuiles n'ont pas pu être téléchargées (connexion ?). Relance le téléchargement pour compléter.`;
       return;
     }
+    await Promise.all(Object.keys(HIVERS[id] || {}).flatMap(y => ['', '-loin'].map(f => ngOctets(`${id}-${y}${f}`).catch(() => {})))); // photos d'hiver
     try { localStorage.setItem('offline-' + id, OFF_V); } catch (e) {}
     await offNote();
   })();
