@@ -4,7 +4,7 @@ self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c =>
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch', e => {
   const u = new URL(e.request.url), font = /(^|\.)fonts\.(googleapis|gstatic)\.com$/.test(u.hostname);
-  if (e.request.method !== 'GET' || (u.origin !== location.origin && !font)) return;
+  if (e.request.method !== 'GET' || u.pathname.includes('/neige/') || (u.origin !== location.origin && !font)) return;
   e.respondWith((async () => {
     const c = await caches.open(CACHE), key = e.request.mode === 'navigate' ? './' : e.request;
     const hit = await c.match(key);
