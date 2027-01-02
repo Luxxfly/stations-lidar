@@ -493,7 +493,7 @@ const memSet = (k, v) => { MEM.set(k, v); if (MEM.size > 3000 && ST().libre) for
 const lourd = k => /^(hd|ortho\/1[7-9])/.test(k); // haute définition : trop de tuiles pour la mémoire vive
 const memGet = k => { const v = MEM.get(k); return v && v.byteLength ? v : null; };
 const idbGet = async k => { const m = memGet(k); if (m) return m; const db = IDB || await idbWait(1500); if (!db) return null;
-  return new Promise(r => { setTimeout(() => r(null), 800); try { const q = db.transaction('t').objectStore('t').get(k); q.onsuccess = () => { const v = q.result || null; if (v && MEMON && !lourd(k)) memSet(k, v); r(v); }; q.onerror = () => r(null); } catch (e) { r(null); } }); };
+  return new Promise(r => { setTimeout(() => r(null), 10000); try { const q = db.transaction('t').objectStore('t').get(k); q.onsuccess = () => { const v = q.result || null; if (v && MEMON && !lourd(k)) memSet(k, v); r(v); }; q.onerror = () => r(null); } catch (e) { r(null); } }); };
 const idbPut = async (k, v) => { if (MEMON && !lourd(k)) memSet(k, v); const db = IDB || await idbWait(15000); if (!db) return;
   try { db.transaction('t', 'readwrite').objectStore('t').put(v, k); } catch (e) {} };
 const idbDel = k => { try { IDB && IDB.transaction('t', 'readwrite').objectStore('t').delete(k); } catch (e) {} };
@@ -503,17 +503,21 @@ const idbGetMany = async keys => { const db = IDB || await idbWait(20000); if (!
     for (const k of keys) { const q = st.get(k); q.onsuccess = () => { if (q.result) MEM.set(k, q.result); }; }
     tx.oncomplete = r; tx.onerror = r; tx.onabort = r; } catch (e) { r(); } }); };
 // L'IGN refuse les rafales (erreur 429) : au plus 25 demandes de relief par seconde, 8 à la fois, et une pause après un refus
-const WQ = []; let wRun = 0, wNext = 0, wTimer = 0;
+// Le serveur reste parfois muet plus d'une minute : on raccroche au bout de 12 s et on redemande.
+// Ce qu'on regarde passe toujours devant le téléchargement de fond (job.fond), qui laisse des places libres.
+const WQ = []; let wRun = 0, wFond = 0, wNext = 0, wTimer = 0;
 function wPump() {
   clearTimeout(wTimer); wTimer = 0;
-  while (WQ.length && wRun < 8) {
-    if (WQ[0].job.n < 1) { WQ.shift().ko(new DOMException('Annulé', 'AbortError')); continue; }
+  for (let i = WQ.length; i--;) if (WQ[i].job.n < 1) WQ.splice(i, 1)[0].ko(new DOMException('Annulé', 'AbortError'));
+  while (WQ.length && wRun < 12) {
+    let i = WQ.findIndex(q => !q.job.fond); if (i < 0) { if (wFond > 7) return; i = 0; }
     const t = performance.now(); if (t < wNext) { wTimer = setTimeout(wPump, wNext - t); return; }
-    const q = WQ.shift(); wRun++; wNext = t + 40;
-    fetch(q.u).then(async res => {
-      if (res.status === 429 && q.k++ < 6) { wNext = performance.now() + 700; WQ.unshift(q); return; }
-      q.ok(res.ok ? await res.arrayBuffer() : null);
-    }).catch(q.ko).finally(() => { wRun--; wPump(); });
+    const [q] = WQ.splice(i, 1), fond = !!q.job.fond, c = new AbortController(), fin = setTimeout(() => c.abort(), 12000); wRun++; if (fond) wFond++; wNext = t + 40;
+    const encore = ms => { if (q.k++ > 5) return q.ok(null); wNext = Math.max(wNext, performance.now() + ms); WQ.unshift(q); };
+    fetch(q.u, {signal: c.signal, cache: 'no-store'}).then(async res => {
+      if (res.ok) return q.ok(await res.arrayBuffer());
+      if (res.status === 429) encore(700); else if (res.status > 500) encore(200); else q.ok(null);
+    }).catch(e => { if (c.signal.aborted) encore(0); else q.ko(e); }).finally(() => { clearTimeout(fin); wRun--; if (fond) wFond--; wPump(); });
   }
 }
 const wmsGet = (u, job) => new Promise((ok, ko) => { WQ.push({u, job, ok, ko, k: 0}); wPump(); });
@@ -674,12 +678,12 @@ async function hdLoad(z, x, y, job) {
   HDR.set(k, r); if (HDR.size > 40) HDR.delete(HDR.keys().next().value); // le relief et le grain sont demandés presque ensemble
   return r;
 }
-async function hdTile(quoi, z, x, y, signal) {
+async function hdTile(quoi, z, x, y, signal, fond) {
   const k = hdKey(z, x, y), r = HDR.get(k), nom = quoi === 'd' ? 'dem' : 'grain'; if (r) return r[nom];
   const hit = await idbGet(k + quoi); if (hit) return hit;
   let job = HDJ.get(k);
-  if (!job || job.n < 1) { const j = job = {n: 0}; HDJ.set(k, j); j.p = hdLoad(z, x, y, j).finally(() => { if (HDJ.get(k) === j) HDJ.delete(k); }); j.p.catch(() => {}); }
-  job.n++;
+  if (!job || job.n < 1) { const j = job = {n: 0, fond}; HDJ.set(k, j); j.p = hdLoad(z, x, y, j).finally(() => { if (HDJ.get(k) === j) HDJ.delete(k); }); j.p.catch(() => {}); }
+  job.n++; if (!fond) job.fond = false;
   return new Promise((ok, ko) => {
     const stop = () => { job.n--; ko(new DOMException('Annulé', 'AbortError')); };
     if (signal?.aborted) return stop();
@@ -708,7 +712,7 @@ async function rasterTile(src, z, x, y, signal) {
   const u = RASTER[src].replace('{z}', z).replace('{x}', x).replace('{y}', y);
   for (let k = 0; k < 3; k++) {
     try {
-      const r = await fetch(u, signal ? {signal} : {});
+      const r = await fetch(u, {cache: k ? 'reload' : 'default', ...(signal ? {signal} : {})});
       if (r.ok) { const b = await r.arrayBuffer(); if (b.byteLength) { idbPut(key, b); return b; } }
       else if (r.status === 404 || r.status === 400) throw new Error('vide');
     } catch (e) { if ((signal && signal.aborted) || e.message === 'vide') throw e; }
@@ -773,7 +777,10 @@ async function sansBlanc(data, z, x, y) {
   } catch (e) { return data.slice(0); }
 }
 const idbHas = async k => { const db = IDB || await idbWait(15000); if (!db) return false;
-  return new Promise(r => { setTimeout(() => r(false), 800); try { const q = db.transaction('t').objectStore('t').getKey(k); q.onsuccess = () => r(q.result !== undefined); q.onerror = () => r(false); } catch (e) { r(false); } }); };
+  return new Promise(r => { setTimeout(() => r(false), 10000); try { const q = db.transaction('t').objectStore('t').getKey(k); q.onsuccess = () => r(q.result !== undefined); q.onerror = () => r(false); } catch (e) { r(false); } }); };
+// Tout ce qui est déjà enregistré, lu en une fois : vérifier une station ne prend qu'un instant
+const idbCles = async () => { const db = IDB || await idbWait(15000); if (!db) return null;
+  return new Promise(r => { setTimeout(() => r(null), 20000); try { const q = db.transaction('t').objectStore('t').getAllKeys(); q.onsuccess = () => r(new Set(q.result)); q.onerror = () => r(null); } catch (e) { r(null); } }); };
 maplibregl.addProtocol('lidar', async (params, ctl) => {
   const [z, x, y] = params.url.slice(8).split('/').map(Number);
   return {data: (await demTile(z, x, y, ctl.signal)).slice(0)};
@@ -1226,7 +1233,7 @@ const map = new maplibregl.Map({
     version: 8,
     projection: {type: 'globe'}, // la planète ; la carte passe en relief à l'arrivée dans une station
     sources: {
-      esri: {type: 'raster', tileSize: 256, maxzoom: 17, attribution: 'Esri, Maxar',
+      esri: {type: 'raster', tileSize: 256, maxzoom: 14, attribution: 'Esri, Maxar',
         tiles: ['c://esri/{z}/{x}/{y}']},
       earth: {type: 'raster', tileSize: 64, maxzoom: 4, attribution: 'Esri, Maxar', tiles: ['c://esri/{z}/{x}/{y}']}, // planète nette
       ortho: {type: 'raster', tileSize: 256, maxzoom: 18, attribution: '© IGN Géoplateforme',
@@ -1238,9 +1245,9 @@ const map = new maplibregl.Map({
       dem: {type: 'raster-dem', encoding: 'terrarium', tileSize: 256, minzoom: 8, maxzoom: 16, attribution: 'Relief © IGN LiDAR HD',
         tiles: ['lidar://{z}/{x}/{y}']},
       // haute définition (stations « hd ») : tuiles photo deux fois plus fines, relief et grain à 50 cm
-      demhd: {type: 'raster-dem', encoding: 'terrarium', tileSize: 256, minzoom: 8, maxzoom: 17, tiles: ['hd://d/{z}/{x}/{y}']},
+      demhd: {type: 'raster-dem', encoding: 'terrarium', tileSize: 256, minzoom: 8, maxzoom: 16, tiles: ['hd://d/{z}/{x}/{y}']},
       orthohd: {type: 'raster', tileSize: 128, minzoom: 13, maxzoom: 19, tiles: ['hd://p/{z}/{x}/{y}']},
-      grain: {type: 'raster', tileSize: 256, minzoom: 12, maxzoom: 17, tiles: ['hd://g/{z}/{x}/{y}']},
+      grain: {type: 'raster', tileSize: 256, minzoom: 12, maxzoom: 16, tiles: ['hd://g/{z}/{x}/{y}']},
       leman: {type: 'geojson', maxzoom: 11, buffer: 256, tolerance: .1, data: {type: 'Feature', properties: {}, geometry: {type: 'Polygon', coordinates: [LEMAN]}}},
       osm: {type: 'geojson', data: DATA[SID], attribution: '© contributeurs OpenStreetMap'}
     },
@@ -1382,7 +1389,7 @@ function hdApply() {
   map.setLayoutProperty('orthohd', 'visibility', v); map.setLayoutProperty('grain', 'visibility', v);
   map.setPaintProperty('grain', 'raster-opacity', S.slopes ? .55 : S.neige ? .7 : 1); window.__force = S.slopes ? -.75 : S.neige ? (S.hiver === 'sim' ? .5 : .35) : 1; // relief éclairé plus doucement sur la neige ; négatif : il éclaire aussi les couleurs de pente (build.py)
   if (v === 'visible') map.setLayoutProperty('hs', 'visibility', 'none'); // en haute définition, le grain le remplace
-  penteSrc(); neigeSrc(); finesse();
+  penteSrc(); neigeSrc(); finesse(); if (OFFREADY && hdApply.v !== on + SID) { hdApply.v = on + SID; offNote(); }
   const t = map.getTerrain(); if (!st || !t || t.source === demSrc()) return;
   const e = map.transform.elevation; map.setCenterClampedToGround(false); map.setTerrain({source: demSrc(), exaggeration: EXAG}); map.transform.setElevation(e); followGround();
 }
@@ -1508,7 +1515,9 @@ buildStation();
 // Relief jusqu'au zoom 15 (tuiles 512 px = détail du zoom 16), photo aérienne jusqu'au zoom 16,
 // ombrage LiDAR jusqu'au 15, satellite de fond jusqu'au 13. Les zooms larges couvrent aussi l'horizon.
 const OFF_V = 'off1-' + DEMV;
-const LAYERS_DL = [['dem', 15], ['ortho', 16], ['mnt', 15], ['esri', 13]];
+const LAYERS_DL = [['dem', 15], ['ortho', 16], ['mnt', 15], ['esri', 14]];
+// Haute définition : relief à 50 cm et grain jusqu'au zoom 16, photos fines jusqu'au 18. Lourd : seulement quand on demande le téléchargement
+const LAYERS_HD = [['hd', 12, 16], ['ortho', 17, 18]], OFF_HD = 'hd1-' + HDV;
 function tileRange(b, z, m) {
   const n = 2 ** z, tx = lon => Math.floor((lon + 180) / 360 * n),
     ty = la => Math.floor((1 - Math.asinh(Math.tan(la * Math.PI / 180)) / Math.PI) / 2 * n);
@@ -1516,21 +1525,29 @@ function tileRange(b, z, m) {
 }
 // Mode libre : on enregistre les environs de l'endroit regardé (environ 14 km sur 14), pas tout le département
 const autour = (a, b) => { const c = map.getCenter(); return [c.lng - a, c.lat - b, c.lng + a, c.lat + b]; };
-function dlJobs(id) {
-  const b = STATIONS[id].libre ? autour(.09, .063) : STATIONS[id].bbox, jobs = [];
-  for (const [src, zmax] of LAYERS_DL) for (let z = 8; z <= zmax; z++) {
-    const vu = new Set();
-    for (const q of z > 12 && STATIONS[id].zones || [b]) {
-      const [x0, y0, x1, y1] = tileRange(q, z, z <= 12 ? .15 : .012);
+function dlJobs(id, hd) {
+  const st = STATIONS[id], b = st.libre ? autour(.09, .063) : st.bbox, jobs = [];
+  const ajoute = (src, z, zones, m) => { const vu = new Set();
+    for (const q of zones) {
+      const [x0, y0, x1, y1] = tileRange(q, z, m);
       for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) if (!vu.has(x + '/' + y)) { vu.add(x + '/' + y); jobs.push([src, z, x, y]); }
-    }
-  }
+    } };
+  // mode libre : tout le département de loin, et le détail autour de l'endroit regardé
+  const zones = z => z <= 12 ? [st.libre ? st.bbox : b] : st.zones || [b], marge = z => z > 12 ? .012 : st.libre ? .02 : .15, loin = z => z > 15 ? .004 : z > 14 ? .02 : z > 13 ? .08 : z > 12 ? .26 : st.libre ? .05 : z > 11 ? .42 : .6;
+  for (const [src, zmax] of LAYERS_DL) for (let z = 8; z <= zmax; z++) ajoute(src, z, zones(z), marge(z));
   // les zooms les plus larges d'abord : la carte devient utilisable très vite
-  return jobs.sort((a, b) => a[1] - b[1]);
+  jobs.sort((a, b) => a[1] - b[1]);
+  if (hd) { const n = jobs.length; for (const [src, z0, z1] of LAYERS_HD) for (let z = z0; z <= z1; z++) ajoute(src, z, zones(z), loin(z));
+    for (const [src, a] of [['dem', 11], ['ortho', 15], ['esri', 14]]) for (let z = 8; z <= a; z++) ajoute(src, z, zones(z), loin(z));
+    const vu = new Set(jobs.slice(0, n).map(String)); jobs.push(...jobs.splice(n).filter(j => !vu.has(String(j)))); jobs.push(...jobs.splice(n).sort((a, b) => a[1] - b[1])); }
+  return jobs;
 }
-const jobKey = ([src, z, x, y]) => src === 'dem' ? demKey(z, x, y) : `${src}/${z}/${x}/${y}`;
+const jobKey = ([src, z, x, y]) => src === 'dem' ? demKey(z, x, y) : src === 'hd' ? hdKey(z, x, y) + 'g' : `${src}/${z}/${x}/${y}`;
 const isDone = id => { try { return localStorage.getItem('offline-' + id) === OFF_V; } catch (e) { return false; } };
-const mo = b => nf(Math.round(b / 1e6)) + ' Mo';
+const isDoneHd = id => { try { return localStorage.getItem('offline-hd-' + id) === OFF_HD; } catch (e) { return false; } };
+const mo = b => b > 1e9 ? nf(Math.round(b / 1e8) / 10) + ' Go' : nf(Math.round(b / 1e6)) + ' Mo';
+// Place que prendra la haute définition (moyennes mesurées : relief et grain, photo)
+const poidsHd = id => dlJobs(id, true).reduce((t, [src, z]) => t + (src === 'hd' ? (MOBILE ? 19e4 : 66e4) : src === 'ortho' && z > 16 ? 13e3 : 0), 0);
 let DL = null, DLP = null;
 const LD = {on: false};
 function overlay(title, pc, text, skip) {
@@ -1543,14 +1560,17 @@ async function offNote() {
   const st = ST(), note = $('dlNote'), btn = $('bDl');
   let used = '';
   if (st.libre) {
-    btn.textContent = 'Télécharger les environs'; note.className = 'note' + (offNote.ok ? ' ok' : '');
-    note.textContent = offNote.ok ? '✓ Zone enregistrée : elle s\'affiche même sans internet. Déplace la carte pour en enregistrer une autre.' : `Enregistre sur ${DEVICE} le relief LiDAR et les photos sur 14 km autour de l'endroit affiché, pour s'en servir sans internet.`;
+    btn.textContent = HD() ? 'Télécharger les environs en HD' : 'Télécharger les environs'; note.className = 'note' + (offNote.ok ? ' ok' : '');
+    note.textContent = offNote.ok ? '✓ Zone enregistrée : elle s\'affiche même sans internet. Déplace la carte pour en enregistrer une autre.' : `Enregistre sur ${DEVICE} tout le département vu de loin, et le détail sur 14 km autour de l'endroit affiché${HD() ? `, haute définition comprise (environ ${mo(poidsHd(SID))})` : ''}. Ailleurs, la carte se charge au fil du déplacement.`;
     return;
   }
   try { const e = await navigator.storage.estimate(); if (e.usage) used = ` (${mo(e.usage)} utilisés sur ${DEVICE})`; } catch (e) {}
-  if (isDone(SID)) {
+  if (isDone(SID) && HD() && !isDoneHd(SID)) {
+    btn.textContent = 'Télécharger la haute définition';
+    note.className = 'note'; note.textContent = `${st.short} est enregistrée, mais pas encore sa haute définition : elle se charge au fil de la visite. Pour tout avoir d'avance, compte environ ${mo(poidsHd(SID))} et 10 à 20 minutes selon le serveur de l'IGN${used}.`;
+  } else if (isDone(SID)) {
     btn.textContent = `Vérifier ${st.short}`;
-    note.className = 'note ok'; note.textContent = `✓ ${st.short} est enregistrée : elle s'affiche même sans internet${used}.`;
+    note.className = 'note ok'; note.textContent = `✓ ${st.short} est enregistrée${HD() ? ' en haute définition' : ''} : elle s'affiche même sans internet${used}.`;
   } else {
     btn.textContent = `Télécharger ${st.short}`;
     note.className = 'note'; note.textContent = `Enregistre le relief LiDAR et les photos de toute la station sur ${DEVICE} (${MOBILE ? 'en Wi-Fi de préférence, garde l\'appli ouverte ' : ''}quelques minutes la première fois). Ensuite elle s'affiche tout de suite, même sans internet${used}.`;
@@ -1559,15 +1579,15 @@ async function offNote() {
 // Télécharge ce qui manque (déjà en mémoire ou sur le disque : ignoré)
 function download(fromStart) {
   if (DL) { DL.abort(); return DLP; }
-  const id = SID, st = STATIONS[id], jobs = dlJobs(id), ctl = new AbortController();
+  const id = SID, st = STATIONS[id], hd = !fromStart && HD(), jobs = dlJobs(id, hd), ctl = new AbortController();
   DL = ctl;
   DLP = (async () => {
     try { navigator.storage?.persist?.(); } catch (e) {}
-    let done = 0, fail = 0, i = 0;
+    let done = 0, fail = 0, fait = 0; const poids = j => j[0] === 'hd' ? 8 : 1, total = jobs.reduce((t, j) => t + poids(j), 0), deja = await idbCles();
     const bar = $('dlBar'), note = $('dlNote'), btn = $('bDl'), sub = document.querySelector('#title p'), sub0 = 'Relief 3D LiDAR HD · IGN';
     bar.classList.add('on'); btn.textContent = 'Arrêter'; note.className = 'note';
     const show = () => {
-      const pc = Math.floor(done / jobs.length * 100);
+      const pc = Math.floor(fait / total * 100);
       bar.firstElementChild.style.width = pc + '%';
       note.textContent = `Téléchargement ${st.libre ? 'des environs' : 'de ' + st.short} : ${pc} % (${nf(done)} / ${nf(jobs.length)} tuiles)`;
       sub.textContent = `Téléchargement ${st.short} · ${pc} %`;
@@ -1575,20 +1595,22 @@ function download(fromStart) {
         `Enregistrement de toute la station sur ${DEVICE}, une seule fois (quelques minutes). Ensuite elle se charge en quelques secondes, même sans internet. ${pc} %`, true);
     };
     show();
-    const worker = async () => {
-      while (i < jobs.length && !ctl.signal.aborted) {
-        const j = jobs[i++], [src, z, x, y] = j, key = jobKey(j);
+    const worker = async L => {
+      while (L.i < L.length && !ctl.signal.aborted) {
+        const j = L[L.i++], [src, z, x, y] = j, key = jobKey(j);
         try {
-          if (!memGet(key) && !(await idbHas(key))) {
+          if (!memGet(key) && !(deja ? deja.has(key) : await idbHas(key))) {
             if (src === 'dem') await demTile(z, x, y, ctl.signal);
+            else if (src === 'hd') await hdTile('g', z, x, y, ctl.signal, true);
             else await rasterTile(src, z, x, y, ctl.signal);
           }
         } catch (e) { if (!ctl.signal.aborted && e.message !== 'vide') fail++; }
-        done++;
+        done++; fait += poids(j);
         if (done % 5 === 0 || done === jobs.length) show();
       }
     };
-    await Promise.all(Array.from({length: 6}, worker));
+    const files = [jobs.filter(j => j[0] !== 'hd'), jobs.filter(j => j[0] === 'hd')]; for (const L of files) L.i = 0;
+    await Promise.all(files.flatMap(L => Array.from({length: !hd ? 6 : L[0]?.[0] === 'hd' ? 8 : MOBILE ? 8 : 16}, () => worker(L))));
     DL = null; bar.classList.remove('on'); sub.textContent = sub0;
     if (SID === id) hideOverlay();
     window.__dl = {done, fail, total: jobs.length};
@@ -1599,7 +1621,7 @@ function download(fromStart) {
     }
     await Promise.all(Object.keys(HIVERS[id] || {}).flatMap(y => ['', '-loin'].map(f => ngOctets(`${id}-${y}${f}`).catch(() => {})))); // photos d'hiver
     if (st.libre) { offNote.ok = true; await offNote(); offNote.ok = false; return; }
-    try { localStorage.setItem('offline-' + id, OFF_V); } catch (e) {}
+    try { localStorage.setItem('offline-' + id, OFF_V); if (hd) localStorage.setItem('offline-hd-' + id, OFF_HD); } catch (e) {}
     await offNote();
   })();
   return DLP;
