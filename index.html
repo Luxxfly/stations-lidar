@@ -345,7 +345,7 @@ body.neige .glass{background:rgba(20,28,42,.48)}body.neige :is(#layers,#stations
       <div id="slLeg"><div class="seg" id="slSeg"><button data-p="all">Toutes</button><button data-p="avy">Avalanche</button></div><div id="slBar"></div><div id="slTk"></div></div>
       <div class="legend"><span><i style="background:#8dffc0;box-shadow:0 0 7px 1px #16f07a"></i>Verte</span><span><i style="background:#9accff;box-shadow:0 0 7px 1px #1c8dff"></i>Bleue</span><span><i style="background:#ff98a4;box-shadow:0 0 7px 1px #ff2a45"></i>Rouge</span><span><i style="background:#0a0a12;box-shadow:0 0 7px 1px #cfc6ff"></i>Noire</span><span><i style="background:#ffd59a;box-shadow:0 0 7px 1px #ff9a1f"></i>Freeride</span></div>
     </div>
-    <h2 style="margin-top:14px">Hors connexion</h2>
+    <h2 style="margin-top:14px">Téléchargement</h2>
     <div id="off">
       <button id="bDl" class="dl">Télécharger la station</button>
       <div class="bar" id="dlBar"><i></i></div>
@@ -502,31 +502,64 @@ const idbGetMany = async keys => { const db = IDB || await idbWait(20000); if (!
   await new Promise(r => { setTimeout(r, 8000); try { const tx = db.transaction('t'), st = tx.objectStore('t');
     for (const k of keys) { const q = st.get(k); q.onsuccess = () => { if (q.result) MEM.set(k, q.result); }; }
     tx.oncomplete = r; tx.onerror = r; tx.onabort = r; } catch (e) { r(); } }); };
-// L'IGN refuse les rafales (erreur 429) : au plus 25 demandes de relief par seconde, 8 à la fois, et une pause après un refus
-// Le serveur reste parfois muet plus d'une minute : on raccroche au bout de 12 s et on redemande.
+// Le serveur de relief de l'IGN met autant de temps pour un carré de tuiles que pour une seule : les tuiles voisines qui attendent
+// partent dans la même demande, puis chacune y découpe exactement les points qu'elle aurait reçus seule.
+// Il refuse les rafales (erreur 429) et reste parfois muet : au bout d'un moment on raccroche et on redemande, et plus il échoue,
+// moins on lui parle à la fois (wLim). Une réponse qui a commencé à arriver garde tout son temps, même avec une connexion lente.
 // Ce qu'on regarde passe toujours devant le téléchargement de fond (job.fond), qui laisse des places libres.
-const WQ = []; let wRun = 0, wFond = 0, wNext = 0, wTimer = 0;
+const WQ = []; let wRun = 0, wFond = 0, wNext = 0, wTimer = 0, wLim = 12, wRate = 0; // wRate : échecs d'affilée
+const panne = () => wRate > 9;
+function decoupe(f, G, g) {
+  const H = g.k1 - g.k0, o = new Float32Array(g.C * H), dj = G.k1 - g.k1, di = g.col - G.col;
+  for (let j = 0; j < H; j++) { const d = (j + dj) * G.C + di; o.set(f.subarray(d, d + g.C), j * g.C); }
+  return o;
+}
+function reunion(G) {
+  const col = Math.min(...G.map(g => g.col)); // une seule tuile : son propre cadre
+  return {step: G[0].step, col, C: Math.max(...G.map(g => g.col + g.C)) - col, k0: Math.min(...G.map(g => g.k0)), k1: Math.max(...G.map(g => g.k1))};
+}
 function wPump() {
   clearTimeout(wTimer); wTimer = 0;
   for (let i = WQ.length; i--;) if (WQ[i].job.n < 1) WQ.splice(i, 1)[0].ko(new DOMException('Annulé', 'AbortError'));
-  while (WQ.length && wRun < 12) {
-    let i = WQ.findIndex(q => !q.job.fond); if (i < 0) { if (wFond > 7) return; i = 0; }
+  while (WQ.length && wRun < wLim) {
+    let i = WQ.findIndex(q => !q.job.fond); if (i < 0) { if (wFond >= Math.min(8, wLim * .8)) return; i = 0; }
     const t = performance.now(); if (t < wNext) { wTimer = setTimeout(wPump, wNext - t); return; }
-    const [q] = WQ.splice(i, 1), fond = !!q.job.fond, c = new AbortController(), fin = setTimeout(() => c.abort(), 12000); wRun++; if (fond) wFond++; wNext = t + 40;
-    const encore = ms => { if (q.k++ > 5) return q.ok(null); wNext = Math.max(wNext, performance.now() + ms); WQ.unshift(q); };
-    fetch(q.u, {signal: c.signal, cache: 'no-store'}).then(async res => {
-      if (res.ok) return q.ok(await res.arrayBuffer());
-      if (res.status === 429) encore(700); else if (res.status > 500) encore(200); else q.ok(null);
-    }).catch(e => { if (c.signal.aborted) encore(0); else q.ko(e); }).finally(() => { clearTimeout(fin); wRun--; if (fond) wFond--; wPump(); });
+    const [q] = WQ.splice(i, 1), fond = !!q.job.fond, grp = [q];
+    if (q.g.s) for (let j = 0; j < WQ.length;) { const v = WQ[j]; if (v.g.s === q.g.s && v.L === q.L && !v.job.fond === !fond) { grp.push(v); WQ.splice(j, 1); } else j++; }
+    const G = reunion(grp.map(v => v.g)), x = Math.max(...grp.map(v => v.x)), H = G.k1 - G.k0, lon = G.col * G.step - 180, essai = Math.max(...grp.map(v => v.k));
+    const u = `https://data.geopf.fr/wms-r?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&LAYERS=IGNF_LIDAR-HD_${q.L}.WGS84G&STYLES=&CRS=EPSG:4326&BBOX=${(G.k0 - x) * G.step},${lon},${G.k1 * G.step},${lon + G.C * G.step}&WIDTH=${G.C}&HEIGHT=${H + x}&FORMAT=image/x-bil;bits=32`;
+    const c = new AbortController(), coupe = ms => setTimeout(() => c.abort(), ms); let fin = coupe(fond ? 18000 + (q.job.k || 0) * 4000 : 12000 + essai * 4000);
+    wRun++; if (fond) wFond++; wNext = t + 40;
+    const rend = f => { for (const v of grp) v.ok(f && (grp.length > 1 ? decoupe(f, G, v.g) : f)); };
+    const rate = (ms, max = fond || panne() ? 0 : 2) => { wRate++; wLim = Math.max(4, wLim - 1); wNext = Math.max(wNext, performance.now() + ms);
+      for (const v of grp) if (v.k++ >= max) v.ok(null); else WQ.unshift(v); };
+    fetch(u, {signal: c.signal, cache: 'no-store'}).then(async res => {
+      clearTimeout(fin); fin = coupe(60000);
+      if (res.status === 429) return rate(700, 5);
+      if (res.status > 500) return rate(Math.min(3000, 300 * (wRate + 1)));
+      const b = res.ok ? await res.arrayBuffer() : null;
+      wRate = 0; wLim = Math.min(12, wLim + .5);
+      rend(b && b.byteLength === G.C * (H + x) * 4 ? new Float32Array(x ? b.slice(0, G.C * H * 4) : b) : null);
+    }).catch(e => { if (c.signal.aborted) rate(0); else if (navigator.onLine !== false) rate(Math.min(3000, 300 * (wRate + 1))); else for (const v of grp) v.ko(e); }).finally(() => { clearTimeout(fin); wRun--; if (fond) wFond--; wPump(); });
   }
 }
-const wmsGet = (u, job) => new Promise((ok, ko) => { WQ.push({u, job, ok, ko, k: 0}); wPump(); });
+// Cadre d'une tuile sur la grille de l'IGN : colonne de départ et largeur C, lignes k0 à k1, pas en degrés, et carré (s) dont elle fait partie
+const CARRE = {dem: MOBILE ? 8 : 4, hd: MOBILE ? 4 : 2}, carre = (src, z, x, y) => `${src}/${z}/${Math.floor(x / CARRE[src])}/${Math.floor(y / CARRE[src])}`;
+const demCadre = (z, x, y) => { const W = DEMW, step = 360 / 2 ** z / W; return {s: carre('dem', z, x, y), step, col: x * W, C: W, k1: Math.ceil(latN(z, y) / step) + 2, k0: Math.floor(latN(z, y + 1) / step) - 2}; };
+const hdCadre = (z, x, y) => { const W = DEMW, m = 16, os = z < 17 ? 2 : 1, step = 360 / 2 ** z / W / os; return {s: carre('hd', z, x, y), step, col: (x * W - m) * os, C: (W + 2 * m) * os, k1: Math.ceil(latN(z, y - m / W) / step) + 2, k0: Math.floor(latN(z, y + 1 + m / W) / step) - 2}; };
+// x lignes de plus en bas : le serveur échoue toujours sur certains cadres précis, un cadre à peine différent passe.
+// Un court instant avant d'envoyer, le temps que les voisines arrivent dans la file
+const wmsCadre = (L, g, x, job) => new Promise((ok, ko) => { WQ.push({L, g, x, job, ok, ko, k: 0}); if (!wTimer) wTimer = setTimeout(wPump, 25); });
+// Téléchargement : le carré entier est demandé d'un coup (B.g), chaque tuile prend sa part
+async function blocLire(B, L, g) {
+  const f = await (B.p[L] = B.p[L] || wmsCadre(L, B.g, B.k, B.job)); return f && decoupe(f, B.g, g);
+}
 // Une même tuile peut servir au relief 3D, aux pentes et au téléchargement : elle n'est demandée qu'une fois
 const DEMJOBS = new Map();
-function demTile(z, x, y, signal) {
+function demTile(z, x, y, signal, bloc) {
   const key = `${z}/${x}/${y}`; let job = DEMJOBS.get(key);
   if (!job || job.n < 1) {
-    job = {n: 0}; const j = job; DEMJOBS.set(key, j);
+    job = {n: 0, bloc}; const j = job; DEMJOBS.set(key, j);
     j.p = demLoad(z, x, y, j).finally(() => { if (DEMJOBS.get(key) === j) DEMJOBS.delete(key); });
     j.p.catch(() => {});
   }
@@ -567,23 +600,22 @@ async function demLoad(z, x, y, job) {
   if (hit) return hit;
   const W = DEMW;
   const n = 2 ** z, lat = t => Math.atan(Math.sinh(Math.PI * (1 - 2 * t / n))) * 180 / Math.PI;
-  const lonW = x / n * 360 - 180, lonE = (x + 1) / n * 360 - 180, latN = lat(y), latS = lat(y + 1);
+  const lonW = x / n * 360 - 180;
   // Grille alignée sur celle de l'IGN (même pas en degrés dans les deux sens) : avec un autre pas, le serveur répète
   // des lignes d'altitude et dessine des rayures sur les pentes. Deux lignes de marge pour l'interpolation.
-  const step = 360 / n / W, k1 = Math.ceil(latN / step) + 2, k0 = Math.floor(latS / step) - 2, H = k1 - k0, N = W * H;
-  const u = k => `https://data.geopf.fr/wms-r?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&LAYERS=IGNF_LIDAR-HD_MNT_ELEVATION.MIXED.WGS84G&STYLES=&CRS=EPSG:4326&BBOX=${(k0 - k) * step},${lonW},${k1 * step},${lonE}&WIDTH=${W}&HEIGHT=${H + k}&FORMAT=image/x-bil;bits=32`; // k : le serveur échoue toujours sur certains cadres précis, une ligne de plus suffit
-  let f;
-  for (let k = 0; k < (navigator.onLine === false ? 1 : 3) && !f; k++) {
+  const g = demCadre(z, x, y), {step, k0, k1} = g, H = k1 - k0, N = W * H, L = 'MNT_ELEVATION.MIXED';
+  let f = null, full = true;
+  if (job.bloc) { f = await blocLire(job.bloc, L, g); if (!f && job.n < 2) throw new Error('Relief indisponible ' + key); }
+  for (let k = 0; k < (navigator.onLine === false || panne() ? 1 : 3) && !f; k++) {
     if (k) await new Promise(res => setTimeout(res, 500 * k));
-    try { const b = await wmsGet(u(k), job); if (b && b.byteLength === (N + k * W) * 4) f = new Float32Array(b, 0, N); }
-    catch (e) { if (e.name === 'AbortError') throw e; }
+    try { f = await wmsCadre(L, g, k, job); } catch (e) { if (e.name === 'AbortError') throw e; }
   }
   if (!f) { // sans réseau : l'ancien relief enregistré vaut mieux qu'un trou
     const old = await idbGet(DEMV + `${z}/${x}/${y}`) || await idbGet(DEMOLD + `${z}/${x}/${y}`);
     if (old) return old;
-    throw new Error('Relief indisponible ' + key);
+    f = new Float32Array(N).fill(-9999); full = false; // IGN en panne : relief mondial en attendant, sans l'enregistrer
+    await demFill(f, z, x, y, W, H, j => (k1 - j - .5) * step, i => lonW + (i + .5) * step);
   }
-  let full = true;
   if (f.some(v => !(v > -500))) await demFill(f, z, x, y, W, H, j => (k1 - j - .5) * step, i => lonW + (i + .5) * step).catch(() => { full = false; });
   let last = 0;
   for (let i = 0; i < N; i++) { if (f[i] > -500) last = f[i]; else f[i] = last; }
@@ -661,13 +693,15 @@ function hdWork(msg) {
 const HDJ = new Map(), HDR = new Map();
 async function hdLoad(z, x, y, job) {
   await null; // laisse hdTile compter la demande : sans cela, file d'attente vide = tuile annulée aussitôt, donc relief grossier par endroits
-  const W = DEMW, m = 16, os = z < 17 ? 2 : 1, n = 2 ** z, lat = t => Math.atan(Math.sinh(Math.PI * (1 - 2 * t / n))) * 180 / Math.PI;
-  const step = 360 / n / W / os, C = (W + 2 * m) * os, k1 = Math.ceil(lat(y - m / W) / step) + 2, k0 = Math.floor(lat(y + 1 + m / W) / step) - 2, H = k1 - k0, lon = x / n * 360 - 180 - m * os * step;
-  const lire = async L => { for (let k = 0; k < 3; k++) {
-    if (k) await new Promise(r => setTimeout(r, 500 * k));
-    const b = await wmsGet(`https://data.geopf.fr/wms-r?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&LAYERS=IGNF_LIDAR-HD_${L}.WGS84G&STYLES=&CRS=EPSG:4326&BBOX=${(k0 - k) * step},${lon},${k1 * step},${lon + C * step}&WIDTH=${C}&HEIGHT=${H + k}&FORMAT=image/x-bil;bits=32`, job);
-    if (b && b.byteLength === C * (H + k) * 4) return new Float32Array(k ? b.slice(0, C * H * 4) : b);
-  } throw new Error('Relief HD indisponible'); };
+  const W = DEMW, m = 16, os = z < 17 ? 2 : 1, g = hdCadre(z, x, y), {step, C, k0, k1} = g, H = k1 - k0, lon = g.col * step - 180;
+  const lire = async L => {
+    if (job.bloc) { const f = await blocLire(job.bloc, L, g); if (f) return f; if (job.fond) throw new Error('Relief HD indisponible'); }
+    for (let k = 0; k < (panne() ? 1 : 3); k++) {
+      if (k) await new Promise(r => setTimeout(r, 500 * k));
+      const f = await wmsCadre(L, g, k, job); if (f) return f;
+    }
+    throw new Error('Relief HD indisponible');
+  };
   const f = await lire('MNS_ELEVATION.ELEVATIONGRIDCOVERAGE');
   if (f.some(v => !(v > -500))) { const s = await lire('MNT_ELEVATION.MIXED'); let vide = false, last = 0;
     for (let i = 0; i < f.length; i++) if (!(f[i] > -500)) { f[i] = s[i]; if (!(s[i] > -500)) vide = true; }
@@ -678,11 +712,11 @@ async function hdLoad(z, x, y, job) {
   HDR.set(k, r); if (HDR.size > 40) HDR.delete(HDR.keys().next().value); // le relief et le grain sont demandés presque ensemble
   return r;
 }
-async function hdTile(quoi, z, x, y, signal, fond) {
+async function hdTile(quoi, z, x, y, signal, fond, bloc) {
   const k = hdKey(z, x, y), r = HDR.get(k), nom = quoi === 'd' ? 'dem' : 'grain'; if (r) return r[nom];
   const hit = await idbGet(k + quoi); if (hit) return hit;
   let job = HDJ.get(k);
-  if (!job || job.n < 1) { const j = job = {n: 0, fond}; HDJ.set(k, j); j.p = hdLoad(z, x, y, j).finally(() => { if (HDJ.get(k) === j) HDJ.delete(k); }); j.p.catch(() => {}); }
+  if (!job || job.n < 1) { const j = job = {n: 0, fond, bloc}; HDJ.set(k, j); j.p = hdLoad(z, x, y, j).finally(() => { if (HDJ.get(k) === j) HDJ.delete(k); }); j.p.catch(() => {}); }
   job.n++; if (!fond) job.fond = false;
   return new Promise((ok, ko) => {
     const stop = () => { job.n--; ko(new DOMException('Annulé', 'AbortError')); };
@@ -1567,7 +1601,7 @@ async function offNote() {
   try { const e = await navigator.storage.estimate(); if (e.usage) used = ` (${mo(e.usage)} utilisés sur ${DEVICE})`; } catch (e) {}
   if (isDone(SID) && HD() && !isDoneHd(SID)) {
     btn.textContent = 'Télécharger la haute définition';
-    note.className = 'note'; note.textContent = `${st.short} est enregistrée, mais pas encore sa haute définition : elle se charge au fil de la visite. Pour tout avoir d'avance, compte environ ${mo(poidsHd(SID))} et 10 à 20 minutes selon le serveur de l'IGN${used}.`;
+    note.className = 'note'; note.textContent = `${st.short} est enregistrée, mais pas encore sa haute définition : elle se charge au fil de la visite. Pour tout avoir d'avance, compte environ ${mo(poidsHd(SID))} et 5 à 20 minutes selon le serveur de l'IGN${used}.`;
   } else if (isDone(SID)) {
     btn.textContent = `Vérifier ${st.short}`;
     note.className = 'note ok'; note.textContent = `✓ ${st.short} est enregistrée${HD() ? ' en haute définition' : ''} : elle s'affiche même sans internet${used}.`;
@@ -1583,34 +1617,58 @@ function download(fromStart) {
   DL = ctl;
   DLP = (async () => {
     try { navigator.storage?.persist?.(); } catch (e) {}
-    let done = 0, fail = 0, fait = 0; const poids = j => j[0] === 'hd' ? 8 : 1, total = jobs.reduce((t, j) => t + poids(j), 0), deja = await idbCles();
     const bar = $('dlBar'), note = $('dlNote'), btn = $('bDl'), sub = document.querySelector('#title p'), sub0 = 'Relief 3D LiDAR HD · IGN';
-    bar.classList.add('on'); btn.textContent = 'Arrêter'; note.className = 'note';
+    bar.classList.add('on'); btn.textContent = 'Arrêter'; note.className = 'note'; note.textContent = 'Vérification de ce qui est déjà enregistré…';
+    const deja = await idbCles(), POIDS = {hd: 12, dem: 4}, poids = j => POIDS[j[0]] || 1, total = jobs.reduce((t, j) => t + poids(j), 0), fini = ctl.signal;
+    let fail = 0, fait = 0, muet = 0;
+    const P = {n: 0, t: 0, h: []}, R = {n: 0, t: 0, h: []}; // photos, relief : faites, en tout, heures des dernières arrivées
+    const de = j => POIDS[j[0]] ? R : P, ok = (j, neuf) => { const q = de(j); q.n++; fait += poids(j); if (neuf) { q.h.push(performance.now()); if (q.h.length > 600) q.h.splice(0, 200); } };
+    const photos = [], carres = new Map();
+    for (const j of jobs) {
+      const key = jobKey(j), [src, z, x, y] = j; de(j).t++;
+      if (memGet(key) || (deja ? deja.has(key) : await idbHas(key))) { ok(j); continue; }
+      if (!POIDS[src]) { photos.push(j); continue; }
+      const q = carre(src, z, x, y);
+      carres.has(q) ? carres.get(q).t.push(j) : carres.set(q, {k: 0, t: [j]});
+    }
+    // Temps restant d'après la vitesse de la dernière minute et demie
+    const t0 = performance.now(), reste = q => { const t = performance.now(), d = Math.min(9e4, t - t0), n = q.h.filter(v => v > t - d).length; return q.n >= q.t ? 0 : d > 15e3 && n > 7 ? (q.t - q.n) * d / n / 1000 : NaN; };
     const show = () => {
-      const pc = Math.floor(fait / total * 100);
+      const pc = Math.min(99, Math.floor(fait / total * 100)), s = Math.max(reste(P), reste(R)), dit = muet > 7 ? '' : s > 90 ? `, encore ${Math.round(s / 60)} min environ` : s > 0 ? ', encore une minute environ' : '';
+      const etat = q => q.n >= q.t ? '✓' : `${nf(q.n)} / ${nf(q.t)}`, lent = R.n < R.t && performance.now() - Math.max(t0, R.h[R.h.length - 1] || 0) > 15e3;
       bar.firstElementChild.style.width = pc + '%';
-      note.textContent = `Téléchargement ${st.libre ? 'des environs' : 'de ' + st.short} : ${pc} % (${nf(done)} / ${nf(jobs.length)} tuiles)`;
+      note.textContent = navigator.onLine === false ? `${pc} %. Plus d'internet : le téléchargement reprendra tout seul dès que la connexion revient.`
+        : `${st.libre ? 'Environs' : st.short} : ${pc} %${dit}. Photos ${etat(P)} · ${hd ? 'relief fin' : 'relief'} ${etat(R)}.${R.n < R.t && muet > 7 ? ' Le serveur de l\'IGN est en panne en ce moment : je réessaie tout seul, rien n\'est perdu.' : lent ? ' Le serveur de l\'IGN met du temps à répondre, ça continue.' : ''}`;
       sub.textContent = `Téléchargement ${st.short} · ${pc} %`;
       if (LD.on) overlay(`Premier chargement de ${st.short}`, pc,
         `Enregistrement de toute la station sur ${DEVICE}, une seule fois (quelques minutes). Ensuite elle se charge en quelques secondes, même sans internet. ${pc} %`, true);
     };
-    show();
-    const worker = async L => {
-      while (L.i < L.length && !ctl.signal.aborted) {
-        const j = L[L.i++], [src, z, x, y] = j, key = jobKey(j);
-        try {
-          if (!memGet(key) && !(deja ? deja.has(key) : await idbHas(key))) {
-            if (src === 'dem') await demTile(z, x, y, ctl.signal);
-            else if (src === 'hd') await hdTile('g', z, x, y, ctl.signal, true);
-            else await rasterTile(src, z, x, y, ctl.signal);
-          }
-        } catch (e) { if (!ctl.signal.aborted && e.message !== 'vide') fail++; }
-        done++; fait += poids(j);
-        if (done % 5 === 0 || done === jobs.length) show();
-      }
-    };
-    const files = [jobs.filter(j => j[0] !== 'hd'), jobs.filter(j => j[0] === 'hd')]; for (const L of files) L.i = 0;
-    await Promise.all(files.flatMap(L => Array.from({length: !hd ? 6 : L[0]?.[0] === 'hd' ? 8 : MOBILE ? 8 : 16}, () => worker(L))));
+    show(); const horloge = setInterval(show, 1000);
+    // Sans internet, on attend au lieu de compter des échecs
+    const enLigne = async () => { while (navigator.onLine === false && !fini.aborted) await new Promise(r => setTimeout(r, 1000)); };
+    const photo = async () => { let j; while (!fini.aborted && (j = photos.shift())) {
+      await enLigne();
+      try { await rasterTile(j[0], j[1], j[2], j[3], fini); ok(j, 1); }
+      catch (e) { if (fini.aborted) return; if (e.message !== 'vide' && navigator.onLine === false) { photos.push(j); continue; } if (e.message !== 'vide') fail++; ok(j); }
+    } };
+    // Un carré resté sans réponse repasse à la fin de la file, jusqu'à 6 fois : il ne bloque plus les autres
+    const file = [...carres.values()], relief = async () => { let c; while (!fini.aborted && (c = file.shift())) {
+      await enLigne();
+      const job = {n: 1, fond: true, k: c.k}, g = reunion(c.t.map(([src, z, x, y]) => (src === 'hd' ? hdCadre : demCadre)(z, x, y)));
+      const B = {k: c.k, p: {}, job, g};
+      const stop = () => { job.n = 0; wPump(); }, rate = []; fini.addEventListener('abort', stop, {once: true});
+      await Promise.all(c.t.map(async j => { const [src, z, x, y] = j;
+        try { await (src === 'hd' ? hdTile('g', z, x, y, fini, true, B) : demTile(z, x, y, fini, B)); if (IDB && src === 'dem' && !(await idbHas(jobKey(j)))) throw 0; ok(j, 1); } catch (e) { rate.push(j); } }));
+      fini.removeEventListener('abort', stop); if (fini.aborted) return;
+      muet = rate.length === c.t.length ? muet + 1 : 0;
+      if (!rate.length) continue;
+      c.t = rate; if (navigator.onLine !== false && muet < 8) c.k++; // serveur en panne : ce n'est pas la faute de ce carré
+      if (c.k < 6) file.push(c); else { fail += rate.length; rate.forEach(j => ok(j)); }
+      if (muet > 7) for (let s = 0; s < 30 && muet > 7 && !fini.aborted; s++) await new Promise(r => setTimeout(r, 1000));
+    } };
+    await Promise.all([...Array.from({length: !hd ? 6 : MOBILE ? 8 : 16}, photo), ...Array.from({length: MOBILE ? 4 : 8}, relief)]);
+    clearInterval(horloge);
+    const done = P.n + R.n;
     DL = null; bar.classList.remove('on'); sub.textContent = sub0;
     if (SID === id) hideOverlay();
     window.__dl = {done, fail, total: jobs.length};
