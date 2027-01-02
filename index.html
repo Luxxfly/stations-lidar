@@ -1601,7 +1601,7 @@ async function offNote() {
   try { const e = await navigator.storage.estimate(); if (e.usage) used = ` (${mo(e.usage)} utilisés sur ${DEVICE})`; } catch (e) {}
   if (isDone(SID) && HD() && !isDoneHd(SID)) {
     btn.textContent = 'Télécharger la haute définition';
-    note.className = 'note'; note.textContent = `${st.short} est enregistrée, mais pas encore sa haute définition : elle se charge au fil de la visite. Pour tout avoir d'avance, compte environ ${mo(poidsHd(SID))} et 10 à 20 minutes selon le serveur de l'IGN${used}.`;
+    note.className = 'note'; note.textContent = `${st.short} est enregistrée, mais pas encore sa haute définition : elle se charge au fil de la visite. Pour tout avoir d'avance, compte environ ${mo(poidsHd(SID))} et 5 à 20 minutes selon le serveur de l'IGN${used}.`;
   } else if (isDone(SID)) {
     btn.textContent = `Vérifier ${st.short}`;
     note.className = 'note ok'; note.textContent = `✓ ${st.short} est enregistrée${HD() ? ' en haute définition' : ''} : elle s'affiche même sans internet${used}.`;
@@ -1634,7 +1634,7 @@ function download(fromStart) {
     // Temps restant d'après la vitesse de la dernière minute et demie
     const t0 = performance.now(), reste = q => { const t = performance.now(), d = Math.min(9e4, t - t0), n = q.h.filter(v => v > t - d).length; return q.n >= q.t ? 0 : d > 15e3 && n > 7 ? (q.t - q.n) * d / n / 1000 : NaN; };
     const show = () => {
-      const pc = Math.min(99, Math.floor(fait / total * 100)), s = Math.max(reste(P), reste(R)), dit = s > 90 ? `, encore ${Math.round(s / 60)} min environ` : s > 0 ? ', encore une minute environ' : '';
+      const pc = Math.min(99, Math.floor(fait / total * 100)), s = Math.max(reste(P), reste(R)), dit = muet > 7 ? '' : s > 90 ? `, encore ${Math.round(s / 60)} min environ` : s > 0 ? ', encore une minute environ' : '';
       const etat = q => q.n >= q.t ? '✓' : `${nf(q.n)} / ${nf(q.t)}`, lent = R.n < R.t && performance.now() - Math.max(t0, R.h[R.h.length - 1] || 0) > 15e3;
       bar.firstElementChild.style.width = pc + '%';
       note.textContent = navigator.onLine === false ? `${pc} %. Plus d'internet : le téléchargement reprendra tout seul dès que la connexion revient.`
