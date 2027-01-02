@@ -513,7 +513,7 @@ function wPump() {
   while (WQ.length && wRun < 12) {
     let i = WQ.findIndex(q => !q.job.fond); if (i < 0) { if (wFond > 7) return; i = 0; }
     const t = performance.now(); if (t < wNext) { wTimer = setTimeout(wPump, wNext - t); return; }
-    const [q] = WQ.splice(i, 1), fond = !!q.job.fond, c = new AbortController(), coupe = ms => setTimeout(() => c.abort(), ms); let fin = coupe(fond ? 10000 + q.k * 6000 : Math.min(15000, 6000 + q.k * 3000)); wRun++; if (fond) wFond++; wNext = t + 40;
+    const [q] = WQ.splice(i, 1), fond = !!q.job.fond, c = new AbortController(), coupe = ms => setTimeout(() => c.abort(), ms); let fin = coupe(fond ? 10000 + (q.job.k || 0) * 4000 : Math.min(15000, 6000 + q.k * 3000)); wRun++; if (fond) wFond++; wNext = t + 40;
     const encore = (ms, max = fond ? 0 : 5) => { if (q.k++ > max) return q.ok(null); wNext = Math.max(wNext, performance.now() + ms); WQ.unshift(q); };
     fetch(q.u, {signal: c.signal, cache: 'no-store'}).then(async res => {
       clearTimeout(fin); fin = coupe(60000);
@@ -1640,7 +1640,7 @@ function download(fromStart) {
     // Un carré resté sans réponse repasse à la fin de la file, jusqu'à 6 fois : il ne bloque plus les autres
     const file = [...carres.values()], relief = async () => { let c; while (!fini.aborted && muet < 40 && (c = file.shift())) {
       await enLigne();
-      const job = {n: 1, fond: true}, g = c.t.map(([src, z, x, y]) => (src === 'hd' ? hdCadre : demCadre)(z, x, y)), col = Math.min(...g.map(q => q.col));
+      const job = {n: 1, fond: true, k: c.k}, g = c.t.map(([src, z, x, y]) => (src === 'hd' ? hdCadre : demCadre)(z, x, y)), col = Math.min(...g.map(q => q.col));
       const B = {k: c.k, p: {}, job, g: {step: g[0].step, col, C: Math.max(...g.map(q => q.col + q.C)) - col, k0: Math.min(...g.map(q => q.k0)), k1: Math.max(...g.map(q => q.k1))}};
       const stop = () => { job.n = 0; wPump(); }, rate = []; fini.addEventListener('abort', stop, {once: true});
       await Promise.all(c.t.map(async j => { const [src, z, x, y] = j;
@@ -1648,6 +1648,7 @@ function download(fromStart) {
       fini.removeEventListener('abort', stop); if (fini.aborted) return;
       muet = rate.length === c.t.length ? muet + 1 : 0;
       if (!rate.length) continue;
+      await new Promise(r => setTimeout(r, Math.min(4000, 400 * muet)));
       if (navigator.onLine === false) c.k--;
       if (++c.k < 6) { c.t = rate; file.push(c); } else { fail += rate.length; rate.forEach(j => ok(j)); }
     } };
