@@ -540,7 +540,7 @@ function wPump() {
       const b = res.ok ? await res.arrayBuffer() : null;
       wRate = 0; wLim = Math.min(12, wLim + .5);
       rend(b && b.byteLength === G.C * (H + x) * 4 ? new Float32Array(x ? b.slice(0, G.C * H * 4) : b) : null);
-    }).catch(e => { if (c.signal.aborted) rate(0); else for (const v of grp) v.ko(e); }).finally(() => { clearTimeout(fin); wRun--; if (fond) wFond--; wPump(); });
+    }).catch(e => { if (c.signal.aborted) rate(0); else if (navigator.onLine !== false) rate(Math.min(3000, 300 * (wRate + 1))); else for (const v of grp) v.ko(e); }).finally(() => { clearTimeout(fin); wRun--; if (fond) wFond--; wPump(); });
   }
 }
 // Cadre d'une tuile sur la grille de l'IGN : colonne de départ et largeur C, lignes k0 à k1, pas en degrés, et carré (s) dont elle fait partie
